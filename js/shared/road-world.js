@@ -1,0 +1,730 @@
+// Shared curved road, terrain, camera limits, and stream helpers for demos 1 and 2.
+export function createRoadWorld(THREE, scene, camera, controls) {
+// Shared outdoor road and terrain generation for demos 1 and 2.
+const roadGroup = new THREE.Group();
+scene.add(roadGroup);
+// Seeded random streams keep procedural placements repeatable.
+function seededRandom(seed) {
+    let value = seed % 2147483647;
+    return () => {
+        value = value * 16807 % 2147483647;
+        return (value - 1) / 2147483646;
+    };
+}
+function randomRoadZ(random) {
+    return roadStartZ + random() * (roadEndZ - roadStartZ);
+}
+// Build the curved road path from seeded turn profiles.
+const roadRandom = seededRandom(2026);
+const roadStartZ = -180;
+const roadEndZ = 180;
+let roadCameraZ = 60;
+const roadSegmentCount = (roadEndZ - roadStartZ) / 20;
+const roadHeadings = new Array(roadSegmentCount).fill(0);
+const turnProfile = [0.2, 0.45, 0.75, 1, 0.75, 0.45, 0.2];
+let turnDirection = roadRandom() < 0.5 ? -1 : 1;
+for (let i = 2; i < roadHeadings.length - turnProfile.length;) {
+    if (roadRandom() < 0.24) {
+        const peak = (30 + Math.pow(roadRandom(), 2.2) * 50) * Math.PI / 180;
+        turnProfile.forEach((amount, offset) => {
+            roadHeadings[i + offset] = turnDirection * peak * amount;
+        });
+        turnDirection *= -1;
+        i += turnProfile.length + 2 + Math.floor(roadRandom() * 3);
+    } else {
+        i++;
+    }
+}
+// Add subtle secondary curves to otherwise straight road runs.
+const lowCurveRandom = seededRandom(4781);
+const lowCurveProfile = [0.35, 0.75, 0.75, 0.35];
+const straightRuns = [];
+for (let i = 1; i < roadHeadings.length - 1;) {
+    if (roadHeadings[i] !== 0) {
+        i++;
+        continue;
+    }
+    const start = i;
+    while (i < roadHeadings.length - 1 && roadHeadings[i] === 0) i++;
+    if (i - start >= lowCurveProfile.length) straightRuns.push([start, i]);
+}
+if (straightRuns.length > 0 && lowCurveRandom() < 0.85) {
+    const [runStart, runEnd] = straightRuns[Math.floor(lowCurveRandom() * straightRuns.length)];
+    const start = runStart + Math.floor(lowCurveRandom() * (runEnd - runStart - lowCurveProfile.length + 1));
+    const peak = (1 + lowCurveRandom() * 7) * Math.PI / 180;
+    const direction = lowCurveRandom() < 0.5 ? -1 : 1;
+    lowCurveProfile.forEach((amount, offset) => {
+        roadHeadings[start + offset] = direction * peak * amount;
+    });
+}
+const roadControlPoints = [];
+let roadX = 0;
+let roadWorldZ = roadStartZ;
+for (let i = 0; i <= roadSegmentCount; i++) {
+    roadControlPoints.push(new THREE.Vector3(roadX, 0, roadWorldZ));
+    if (i < roadSegmentCount) {
+        roadX += Math.sin(roadHeadings[i]) * 20;
+        roadWorldZ += Math.cos(roadHeadings[i]) * 20;
+    }
+}
+const hillLoopStart = roadControlPoints[0];
+const hillLoopEnd = roadControlPoints[roadControlPoints.length - 1];
+const hillLoopDeltaX = hillLoopEnd.x - hillLoopStart.x;
+const hillLoopDeltaZ = hillLoopEnd.z - hillLoopStart.z;
+const hillLoopLengthSquared = hillLoopDeltaX * hillLoopDeltaX + hillLoopDeltaZ * hillLoopDeltaZ;
+// Generate rolling hill profiles along the road loop.
+const hillRandom = seededRandom(7319);
+const hills = [];
+let hillSign = hillRandom() < 0.5 ? -1 : 1;
+for (let i = 4; i < roadControlPoints.length - 4; i += 5) {
+    const center = roadControlPoints[i];
+    const direction = new THREE.Vector2(
+        roadControlPoints[i + 1].x - roadControlPoints[i - 1].x,
+        roadControlPoints[i + 1].z - roadControlPoints[i - 1].z
+    ).normalize();
+    const alongRadius = 58 + hillRandom() * 22;
+    const acrossRadius = 72 + hillRandom() * 26;
+    hills.push({
+        x: center.x,
+        z: center.z,
+        directionX: direction.x,
+        directionZ: direction.y,
+        alongRadius,
+        acrossRadius,
+        height: hillSign * (7 + hillRandom() * 4),
+        inverseAlongVariance: 1 / (alongRadius * alongRadius),
+        inverseAcrossVariance: 1 / (acrossRadius * acrossRadius),
+        extentX: 5 * Math.hypot(
+            alongRadius * direction.x,
+            acrossRadius * direction.y
+        ),
+        extentZ: 5 * Math.hypot(
+            alongRadius * direction.y,
+            acrossRadius * direction.x
+        )
+    });
+    hillSign *= -1;
+}
+function hillHeightAt(x, z) {
+    let height = 0;
+    const relativeX = x - hillLoopStart.x;
+    const relativeZ = z - hillLoopStart.z;
+    const loopOffset = Math.round(
+        (relativeX * hillLoopDeltaX + relativeZ * hillLoopDeltaZ) / hillLoopLengthSquared
+    );
+    for (const hill of hills) {
+        for (let tile = loopOffset - 1; tile <= loopOffset + 1; tile++) {
+            const dx = x - (hill.x + tile * hillLoopDeltaX);
+            const dz = z - (hill.z + tile * hillLoopDeltaZ);
+            if (Math.abs(dx) > hill.extentX || Math.abs(dz) > hill.extentZ) continue;
+            const along = dx * hill.directionX + dz * hill.directionZ;
+            const across = dx * hill.directionZ - dz * hill.directionX;
+            const distance = along * along * hill.inverseAlongVariance
+                + across * across * hill.inverseAcrossVariance;
+            // The omitted Gaussian tail is less than 0.000004 of peak height.
+            if (distance < 25) height += hill.height * Math.exp(-0.5 * distance);
+        }
+    }
+    return height;
+}
+// Shared road coordinates drive scenery placement, terrain height, and camera poses.
+const roadPath = new THREE.CatmullRomCurve3(roadControlPoints, false, 'catmullrom', 0.5);
+function roadCenterAt(z) {
+    const progress = THREE.MathUtils.clamp((z - roadStartZ) / (roadEndZ - roadStartZ), 0, 1);
+    const center = roadPath.getPoint(progress);
+    center.y = hillHeightAt(center.x, center.z);
+    return center;
+}
+const roadLoopDelta = roadCenterAt(roadEndZ).sub(roadCenterAt(roadStartZ));
+function roadCenterAtWrappedLocal(z) {
+    const loopLength = roadEndZ - roadStartZ;
+    const relative = z - roadStartZ;
+    const loopIndex = Math.floor(relative / loopLength);
+    const wrappedZ = roadStartZ + relative - loopIndex * loopLength;
+    return roadCenterAt(wrappedZ)
+        .addScaledVector(roadLoopDelta, loopIndex);
+}
+function roadCenterAtWrapped(z) {
+    return roadCenterAtWrappedLocal(z).add(roadGroup.position);
+}
+const cameraYawLimit = THREE.MathUtils.degToRad(45);
+function constrainCameraToRoad(cameraCenter, targetCenter) {
+    const heading = Math.atan2(
+        cameraCenter.x - targetCenter.x,
+        cameraCenter.z - targetCenter.z
+    );
+    const distance = cameraCenter.distanceTo(targetCenter);
+    const polarAngle = Math.acos(THREE.MathUtils.clamp(
+        (cameraCenter.y - targetCenter.y) / distance,
+        -1,
+        1
+    ));
+    controls.minAzimuthAngle = heading - cameraYawLimit;
+    controls.maxAzimuthAngle = heading + cameraYawLimit;
+    controls.maxPolarAngle = THREE.MathUtils.clamp(
+        polarAngle,
+        roadCameraDefaultPolarAngle,
+        Math.PI / 2
+    );
+    return heading;
+}
+function roadPointAt(z, lateralOffset) {
+    const center = roadCenterAtWrappedLocal(z);
+    const before = roadCenterAtWrappedLocal(z - 0.1);
+    const after = roadCenterAtWrappedLocal(z + 0.1);
+    const slope = (after.x - before.x) / (after.z - before.z);
+    const lateralX = 1 / Math.sqrt(1 + slope * slope);
+    const lateralZ = -slope * lateralX;
+    const x = center.x + lateralX * lateralOffset;
+    const pointZ = center.z + lateralZ * lateralOffset;
+    return new THREE.Vector3(x, hillHeightAt(x, pointZ), pointZ);
+}
+const roadCameraLateralOffset = 2.5;
+const roadCameraHeight = 1.9;
+const roadTargetHeight = 0.2;
+const roadCameraLookAhead = 12;
+const roadCameraPitchUp = THREE.MathUtils.degToRad(4);
+const roadCameraDefaultPolarAngle = THREE.MathUtils.degToRad(45);
+function roadCameraPoseAt(z) {
+    const cameraPosition = roadPointAt(z, roadCameraLateralOffset).add(roadGroup.position);
+    cameraPosition.y += roadCameraHeight;
+    const targetPosition = roadPointAt(z - roadCameraLookAhead, roadCameraLateralOffset)
+        .add(roadGroup.position);
+    targetPosition.y += roadTargetHeight;
+    const horizontalDistance = Math.hypot(
+        targetPosition.x - cameraPosition.x,
+        targetPosition.z - cameraPosition.z
+    );
+    const currentPitch = Math.atan2(
+        targetPosition.y - cameraPosition.y,
+        horizontalDistance
+    );
+    targetPosition.y = cameraPosition.y
+        + Math.tan(currentPitch + roadCameraPitchUp) * horizontalDistance;
+    return { cameraPosition, targetPosition };
+}
+function roadCameraDefaultPoseAt(z) {
+    const pose = roadCameraPoseAt(z);
+    const heading = Math.atan2(
+        pose.cameraPosition.x - pose.targetPosition.x,
+        pose.cameraPosition.z - pose.targetPosition.z
+    );
+    const distance = pose.cameraPosition.distanceTo(pose.targetPosition);
+    const polarAngle = Math.acos(THREE.MathUtils.clamp(
+        (pose.cameraPosition.y - pose.targetPosition.y) / distance,
+        -1,
+        1
+    ));
+    const defaultPolarAngle = THREE.MathUtils.clamp(
+        polarAngle,
+        roadCameraDefaultPolarAngle,
+        Math.PI / 2
+    );
+    const horizontalOffset = distance * Math.sin(defaultPolarAngle);
+return {
+        cameraPosition: new THREE.Vector3(
+            pose.targetPosition.x + Math.sin(heading) * horizontalOffset,
+            pose.targetPosition.y + distance * Math.cos(defaultPolarAngle),
+            pose.targetPosition.z + Math.cos(heading) * horizontalOffset
+        ),
+        targetPosition: pose.targetPosition
+    };
+}
+function keepRoadCameraAboveGround() {
+    const localX = camera.position.x - roadGroup.position.x;
+    const localZ = camera.position.z - roadGroup.position.z;
+    const groundY = hillHeightAt(localX, localZ) + roadGroup.position.y;
+    const minimumCameraY = groundY + 1.25;
+    if (camera.position.y < minimumCameraY) {
+        camera.position.y = minimumCameraY;
+        camera.lookAt(controls.target);
+    }
+}
+// Distribute roadside trees in staggered rows for both outdoor demos.
+function forestTreePosition(index, random, rowOffsets, rowCounts) {
+    const sideIndex = index % 2;
+    let rowSlot = Math.floor(index / 2);
+    let rowIndex = 0;
+    while (rowSlot >= rowCounts[rowIndex]) {
+        rowSlot -= rowCounts[rowIndex];
+        rowIndex++;
+    }
+    const slotsPerRow = rowCounts[rowIndex];
+    const spacing = (roadEndZ - roadStartZ) / slotsPerRow;
+    const rowPhase = (rowIndex - (rowOffsets.length - 1) / 2) * 0.45;
+    const sidePhase = (sideIndex - 0.5) * 0.35;
+    const z = roadStartZ + (rowSlot + 0.5) * spacing + rowPhase + sidePhase
+        + (random() - 0.5) * 0.9;
+    const side = sideIndex === 0 ? -1 : 1;
+    const lateralOffset = rowOffsets[rowIndex] + (random() - 0.5) * 2;
+    return { point: roadPointAt(z, side * lateralOffset), rowIndex };
+}
+// Shared roadside volume fog blends toward each demo's horizon color.
+const fogMaterials = [];
+const roadsideFogVolumes = [];
+const fogToneByScene = {
+    road: 0x34464f,
+    christmas: 0x141923
+};
+const sceneBackgroundColors = {
+    road: 0x3b4e56,
+    christmas: fogToneByScene.christmas,
+    hamster: 0x283047
+};
+const horizonFogDensity = 0.005;
+function applyFogEnabledState(currentScene, fogEnabled) {
+    roadsideFogVolumes.forEach(fogVolumes => {
+        fogVolumes.visible = fogEnabled;
+    });
+    scene.fog = fogEnabled && (currentScene === 'road' || currentScene === 'christmas')
+        ? new THREE.FogExp2(scene.background, horizonFogDensity)
+        : null;
+}
+function addRoadsideFog(group, seed, color, horizonColor) {
+    const fogCount = 32;
+    const random = seededRandom(seed);
+    const fogMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+            cameraLocalPosition: { value: new THREE.Vector3() },
+            fogColor: { value: new THREE.Color(color) },
+            horizonFogColor: { value: new THREE.Color(horizonColor) },
+            sampleCount: { value: 4 },
+            fineDetailStrength: { value: 0.04 },
+            microDetailStrength: { value: 0.0 }
+        },
+        vertexShader: `
+            uniform vec3 cameraLocalPosition;
+            varying vec3 vLocalPosition;
+            varying vec3 vLocalCameraPosition;
+            varying float vFogDistance;
+            varying float vFogDistanceFade;
+            void main() {
+                vec3 axisX = instanceMatrix[0].xyz;
+                vec3 axisY = instanceMatrix[1].xyz;
+                vec3 axisZ = instanceMatrix[2].xyz;
+                vec3 relativeCamera = cameraLocalPosition - instanceMatrix[3].xyz;
+                vLocalCameraPosition = vec3(
+                    dot(relativeCamera, axisX) / dot(axisX, axisX),
+                    dot(relativeCamera, axisY) / dot(axisY, axisY),
+                    dot(relativeCamera, axisZ) / dot(axisZ, axisZ)
+                );
+                vLocalPosition = position;
+                float distanceToFog = length(relativeCamera);
+                vFogDistance = distanceToFog;
+                vFogDistanceFade = 1.0 - smoothstep(280.0, 330.0, distanceToFog);
+                if (vFogDistanceFade <= 0.0) {
+                    gl_Position = vec4(4.0, 4.0, 4.0, 1.0);
+                    return;
+                }
+                gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform vec3 fogColor;
+            uniform vec3 horizonFogColor;
+            uniform int sampleCount;
+            uniform float fineDetailStrength;
+            uniform float microDetailStrength;
+            varying vec3 vLocalPosition;
+            varying vec3 vLocalCameraPosition;
+            varying float vFogDistance;
+            varying float vFogDistanceFade;
+            void main() {
+                vec3 rayDirection = normalize(vLocalPosition - vLocalCameraPosition);
+                vec3 raySign = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), rayDirection));
+                vec3 inverseRayDirection = raySign / max(abs(rayDirection), vec3(0.0001));
+                vec3 firstHit = (-1.0 - vLocalCameraPosition) * inverseRayDirection;
+                vec3 lastHit = (1.0 - vLocalCameraPosition) * inverseRayDirection;
+                vec3 nearHit = min(firstHit, lastHit);
+                vec3 farHit = max(firstHit, lastHit);
+                float rayStart = max(max(nearHit.x, nearHit.y), max(nearHit.z, 0.0));
+                float rayEnd = min(min(farHit.x, farHit.y), farHit.z);
+                if (rayEnd <= rayStart) discard;
+
+                float stepLength = (rayEnd - rayStart) / float(sampleCount);
+                float opticalDepth = 0.0;
+                for (int i = 0; i < 24; i++) {
+                    if (i >= sampleCount) break;
+                    float distanceAlongRay = rayStart + (float(i) + 0.5) * stepLength;
+                    vec3 samplePosition = vLocalCameraPosition + rayDirection * distanceAlongRay;
+                    vec3 weightedPosition = samplePosition * vec3(0.85, 1.0, 0.75);
+                    float density = exp(-dot(weightedPosition, weightedPosition) * 2.2);
+                    float broadDetail = sin(samplePosition.x * 6.0 + samplePosition.z * 2.5)
+                        * cos(samplePosition.y * 5.0 - samplePosition.z * 3.5);
+                    float fineDetail = sin(samplePosition.x * 13.0 - samplePosition.y * 7.0)
+                        * cos(samplePosition.z * 11.0 + samplePosition.y * 8.0);
+                    float microDetail = sin(samplePosition.x * 23.0 + samplePosition.y * 17.0)
+                        * cos(samplePosition.z * 19.0 - samplePosition.y * 21.0);
+                    density *= 1.0 + broadDetail * 0.12 + fineDetail * fineDetailStrength
+                        + microDetail * microDetailStrength;
+                    opticalDepth += density * stepLength;
+                }
+                float opacity = (1.0 - exp(-opticalDepth * 8.0)) * vFogDistanceFade;
+                if (opacity < 0.01) discard;
+                float horizonBlend = smoothstep(180.0, 280.0, vFogDistance);
+                gl_FragColor = vec4(mix(fogColor, horizonFogColor, horizonBlend), opacity);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }
+        `,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide
+    });
+    fogMaterials.push(fogMaterial);
+    const fogVolumes = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(2, 2, 2),
+        fogMaterial,
+        fogCount
+    );
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < fogCount; i++) {
+        const z = roadStartZ + (i + (random() - 0.5) * 0.4) * (roadEndZ - roadStartZ) / fogCount;
+        const side = i % 2 === 0 ? -1 : 1;
+        const lateralOffset = side * (49 + random() * 5);
+        const point = roadPointAt(z, lateralOffset);
+        const before = roadPointAt(z - 0.25, lateralOffset);
+        const after = roadPointAt(z + 0.25, lateralOffset);
+        const heading = Math.atan2(after.x - before.x, after.z - before.z);
+        position.set(point.x, point.y + 2.5 + random() * 1.5, point.z);
+        rotation.setFromAxisAngle(up, heading);
+        scale.set(6 + random() * 3, 3.5 + random() * 1.5, 18 + random() * 12);
+        matrix.compose(position, rotation, scale);
+        fogVolumes.setMatrixAt(i, matrix);
+    }
+    fogVolumes.instanceMatrix.needsUpdate = true;
+    const cameraLocalPosition = new THREE.Vector3();
+    fogVolumes.onBeforeRender = (renderer, renderScene, camera) => {
+        camera.getWorldPosition(cameraLocalPosition);
+        group.worldToLocal(cameraLocalPosition);
+        fogMaterial.uniforms.cameraLocalPosition.value.copy(cameraLocalPosition);
+    };
+    group.add(fogVolumes);
+    roadsideFogVolumes.push(fogVolumes);
+}
+const roadTurnSpans = [];
+let turnStart = null;
+for (let i = 0; i < roadHeadings.length; i++) {
+    const previous = i === 0 ? 0 : roadHeadings[i - 1];
+    const next = i === roadHeadings.length - 1 ? 0 : roadHeadings[i + 1];
+    const isCurved = Math.abs(roadHeadings[i] - previous) > 0.002
+        || Math.abs(next - roadHeadings[i]) > 0.002;
+    if (isCurved && turnStart === null) turnStart = roadStartZ + i * 20;
+    if (!isCurved && turnStart !== null) {
+        roadTurnSpans.push([turnStart, roadStartZ + i * 20]);
+        turnStart = null;
+    }
+}
+if (turnStart !== null) roadTurnSpans.push([turnStart, roadEndZ]);
+// Sample the terrain-following path used to build the shared road ribbon meshes.
+function sampleRoadRibbon(startZ, endZ, segments) {
+    const samples = [];
+    for (let i = 0; i <= segments; i++) {
+        const z = THREE.MathUtils.lerp(startZ, endZ, i / segments);
+        const center = roadCenterAtWrappedLocal(z);
+        const before = roadCenterAtWrappedLocal(z - 0.1);
+        const after = roadCenterAtWrappedLocal(z + 0.1);
+        const slope = (after.x - before.x) / (after.z - before.z);
+        samples.push({
+            center,
+            lateralX: 1 / Math.sqrt(1 + slope * slope),
+            lateralZ: -slope / Math.sqrt(1 + slope * slope),
+            groundHeight: hillHeightAt(center.x, center.z)
+        });
+    }
+    return samples;
+}
+// Convert sampled road positions into pavement, shoulder, edge, and marking strips.
+function roadRibbonGeometry(sampleSpans, lateralOffset, halfWidth, heightOffset) {
+    const positions = [];
+    const indices = [];
+    for (const samples of sampleSpans) {
+        const base = positions.length / 3;
+        for (const sample of samples) {
+            const { center, lateralX, lateralZ, groundHeight } = sample;
+            for (const side of [-1, 1]) {
+                const offset = lateralOffset + side * halfWidth;
+                const x = center.x + lateralX * offset;
+                const pointZ = center.z + lateralZ * offset;
+                positions.push(
+                    x,
+                    center.y + hillHeightAt(x, pointZ) - groundHeight + heightOffset,
+                    pointZ
+                );
+            }
+        }
+        for (let i = 0; i < samples.length - 1; i++) {
+            const a = base + i * 2;
+            indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    return geometry;
+}
+const hillTerrainGeometry = new THREE.PlaneGeometry(360, 400, 120, 140);
+const terrainPositions = hillTerrainGeometry.attributes.position;
+for (let i = 0; i < terrainPositions.count; i++) {
+    const x = terrainPositions.getX(i);
+    const z = -terrainPositions.getY(i);
+    terrainPositions.setZ(i, hillHeightAt(x, z));
+}
+terrainPositions.needsUpdate = true;
+hillTerrainGeometry.computeVertexNormals();
+const ground = new THREE.Mesh(
+    hillTerrainGeometry,
+    new THREE.MeshLambertMaterial({ color: 0x364b2e })
+);
+ground.rotation.x = -Math.PI / 2; roadGroup.add(ground);
+const roadSurfaceOffset = 0.12;
+const roadStreamAheadAtNormalSpeed = 300;
+const roadStreamAhead = 330;
+const roadStreamBehind = 0;
+const roadDashStride = 3;
+const roadDashLength = 1.7;
+const roadStreamStart = roadStartZ - roadStreamAhead;
+const roadStreamEnd = roadEndZ + roadStreamBehind;
+const roadStreamSegments = Math.ceil((roadStreamEnd - roadStreamStart) * 4 / 3);
+// Build one set of road-strip geometries shared by the two outdoor scenes.
+function buildRoadStreamGeometries() {
+    const roadSamples = [
+        sampleRoadRibbon(roadStreamStart, roadStreamEnd, roadStreamSegments)
+    ];
+    const dashSpans = [];
+    const firstDash = Math.floor((roadStreamStart - roadStartZ) / roadDashStride);
+    for (let i = firstDash; roadStartZ + i * roadDashStride < roadStreamEnd; i++) {
+        const dashStart = roadStartZ + i * roadDashStride;
+        if (dashStart + roadDashLength >= roadStreamStart) {
+            dashSpans.push([dashStart, dashStart + roadDashLength]);
+        }
+    }
+    const dashSamples = dashSpans.map(([dashStart, dashEnd]) => (
+        sampleRoadRibbon(dashStart, dashEnd, 1)
+    ));
+    return {
+        road: roadRibbonGeometry(roadSamples, 0, 6, roadSurfaceOffset),
+        shoulderLeft: roadRibbonGeometry(roadSamples, -6.4, 0.4, roadSurfaceOffset),
+        shoulderRight: roadRibbonGeometry(roadSamples, 6.4, 0.4, roadSurfaceOffset),
+        edgeLeft: roadRibbonGeometry(roadSamples, -5.4, 0.06, roadSurfaceOffset + 0.03),
+        edgeRight: roadRibbonGeometry(roadSamples, 5.4, 0.06, roadSurfaceOffset + 0.03),
+        markings: roadRibbonGeometry(dashSamples, 0, 0.06, roadSurfaceOffset + 0.04)
+    };
+}
+let roadStreamGeometries = buildRoadStreamGeometries();
+const roadStreamMeshes = [];
+function addRoadStreamMesh(group, key, material) {
+    const mesh = new THREE.Mesh(roadStreamGeometries[key], material);
+    group.add(mesh);
+    roadStreamMeshes.push({ mesh, key });
+}
+function addRoadStreamSet(group, roadMaterial, shoulderMaterial, edgeMaterial, markingMaterial) {
+    addRoadStreamMesh(group, 'road', roadMaterial);
+    addRoadStreamMesh(group, 'shoulderLeft', shoulderMaterial);
+    addRoadStreamMesh(group, 'shoulderRight', shoulderMaterial);
+    addRoadStreamMesh(group, 'edgeLeft', edgeMaterial);
+    addRoadStreamMesh(group, 'edgeRight', edgeMaterial);
+    addRoadStreamMesh(group, 'markings', markingMaterial);
+}
+const aheadScenerySourceZ = roadCenterAt(roadEndZ - roadStreamAhead).z - 70;
+// Copy scenery past the loop seam, preserving lateral offsets and instance colors.
+function addAheadSceneryCopies(group) {
+    const streamedMeshes = new Set(roadStreamMeshes.map(({ mesh }) => mesh));
+    const matrix = new THREE.Matrix4();
+    for (const child of [...group.children]) {
+        if (streamedMeshes.has(child)) continue;
+        if (child.isInstancedMesh) {
+            const sourceCount = child.count;
+            const copySourceIndices = [];
+            let copyCount = 0;
+            for (let i = 0; i < sourceCount; i++) {
+                child.getMatrixAt(i, matrix);
+                if (matrix.elements[14] > aheadScenerySourceZ) {
+                    copyCount++;
+                    copySourceIndices.push(i);
+                }
+            }
+            child.userData.aheadCopySourceIndices = copySourceIndices;
+            if (copyCount === 0) continue;
+            const totalCount = sourceCount + copyCount;
+            const sourceMatrices = child.instanceMatrix;
+            const sourceColors = child.instanceColor;
+            const matrices = new Float32Array(totalCount * 16);
+            matrices.set(sourceMatrices.array.subarray(0, sourceCount * 16));
+            const colors = sourceColors ? new Float32Array(totalCount * 3) : null;
+            if (colors) colors.set(sourceColors.array.subarray(0, sourceCount * 3));
+            let copyIndex = sourceCount;
+            for (const i of copySourceIndices) {
+                child.getMatrixAt(i, matrix);
+                matrix.elements[12] -= roadLoopDelta.x;
+                matrix.elements[13] -= roadLoopDelta.y;
+                matrix.elements[14] -= roadLoopDelta.z;
+                matrix.toArray(matrices, copyIndex * 16);
+                if (colors) {
+                    colors.set(
+                        sourceColors.array.subarray(i * 3, i * 3 + 3),
+                        copyIndex * 3
+                    );
+                }
+                copyIndex++;
+            }
+            child.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16)
+                .setUsage(sourceMatrices.usage);
+            child.instanceMatrix.needsUpdate = true;
+            if (colors) {
+                child.instanceColor = new THREE.InstancedBufferAttribute(colors, 3)
+                    .setUsage(sourceColors.usage);
+                child.instanceColor.needsUpdate = true;
+            }
+            child.count = totalCount;
+        } else if (child.isMesh && child.geometry === hillTerrainGeometry) {
+            const copy = child.clone();
+            copy.position.copy(child.position).sub(roadLoopDelta);
+            copy.position.y -= 0.02;
+            group.add(copy);
+        }
+    }
+}
+// Limit road drawing to the camera's active forward section.
+function updateRoadStream(sceneSpeedMultiplier = 1) {
+    const activeRoadStreamAhead = roadStreamAheadAtNormalSpeed
+        + (sceneSpeedMultiplier - 1) * 10;
+    const start = Math.max(roadStreamStart, roadCameraZ - activeRoadStreamAhead);
+    const end = Math.min(roadStreamEnd, roadCameraZ + roadStreamBehind);
+    const startSegment = Math.floor(
+        (start - roadStreamStart) / (roadStreamEnd - roadStreamStart) * roadStreamSegments
+    );
+    const endSegment = Math.floor(
+        (end - roadStreamStart) / (roadStreamEnd - roadStreamStart) * roadStreamSegments
+    );
+    const firstDash = Math.floor((roadStreamStart - roadStartZ) / roadDashStride);
+    const firstVisibleDash = Math.max(
+        firstDash,
+        Math.ceil((start - roadStartZ - roadDashLength) / roadDashStride)
+    );
+    const lastVisibleDash = Math.ceil((end - roadStartZ) / roadDashStride);
+    const startIndex = startSegment * 6;
+    const indexCount = Math.max(0, endSegment - startSegment) * 6;
+    roadStreamGeometries.road.setDrawRange(startIndex, indexCount);
+    roadStreamGeometries.shoulderLeft.setDrawRange(startIndex, indexCount);
+    roadStreamGeometries.shoulderRight.setDrawRange(startIndex, indexCount);
+    roadStreamGeometries.edgeLeft.setDrawRange(startIndex, indexCount);
+    roadStreamGeometries.edgeRight.setDrawRange(startIndex, indexCount);
+    roadStreamGeometries.markings.setDrawRange(
+        Math.max(0, firstVisibleDash - firstDash) * 6,
+        Math.max(0, lastVisibleDash - firstVisibleDash) * 6
+    );
+}
+const roadMarkingColor = 0xffdfc4;
+addRoadStreamSet(
+    roadGroup,
+    new THREE.MeshLambertMaterial({ color: 0x55565a, side: THREE.DoubleSide }),
+    new THREE.MeshLambertMaterial({ color: 0xb9ad82, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: roadMarkingColor }),
+    new THREE.MeshBasicMaterial({ color: roadMarkingColor })
+);
+const fenceSpans = [];
+const fenceRandom = seededRandom(4422);
+// Choose separated fence runs within the road's curved sections.
+for (const [turnStart, turnEnd] of roadTurnSpans) {
+    for (let z = turnStart; z < turnEnd;) {
+        const end = Math.min(z + 20 + fenceRandom() * 8, turnEnd);
+        if (end - z >= 12) fenceSpans.push([z, end]);
+        z = end + 8 + fenceRandom() * 12;
+    }
+}
+const postGeometry = new THREE.BoxGeometry(0.12, 1.45, 0.12);
+const railGeometry = new THREE.CylinderGeometry(0.045, 0.045, 1, 5);
+// Build reusable fence post and rail instances from the selected road turns.
+function createRoadsideFence(postMaterial, railMaterial) {
+    const postMatrices = [];
+    const railMatrices = [];
+    const matrix = new THREE.Matrix4();
+    const up = new THREE.Vector3(0, 1, 0);
+    const direction = new THREE.Vector3();
+    const identity = new THREE.Quaternion();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3(1, 1, 1);
+    for (const [start, end] of fenceSpans) {
+        const stations = [];
+        for (let z = start; z < end; z += 6.5) stations.push(z);
+        stations.push(end);
+        for (const side of [-1, 1]) {
+            const points = stations.map(z => roadPointAt(z, side * 8.5));
+            for (const point of points) {
+                matrix.compose(
+                    new THREE.Vector3(point.x, point.y + 0.72, point.z),
+                    identity,
+                    scale
+                );
+                postMatrices.push(matrix.clone());
+            }
+            for (let i = 0; i < points.length - 1; i++) {
+                const from = points[i];
+                const to = points[i + 1];
+                direction.subVectors(to, from);
+                const length = direction.length();
+                quaternion.setFromUnitVectors(up, direction.normalize());
+                for (const height of [0.55, 1.05]) {
+                    matrix.compose(
+                        new THREE.Vector3(
+                            (from.x + to.x) / 2,
+                            (from.y + to.y) / 2 + height,
+                            (from.z + to.z) / 2
+                        ),
+                        quaternion,
+                        new THREE.Vector3(1, length, 1)
+                    );
+                    railMatrices.push(matrix.clone());
+                }
+            }
+        }
+    }
+    const posts = new THREE.InstancedMesh(postGeometry, postMaterial, postMatrices.length);
+    const rails = new THREE.InstancedMesh(railGeometry, railMaterial, railMatrices.length);
+    postMatrices.forEach((value, i) => posts.setMatrixAt(i, value));
+    railMatrices.forEach((value, i) => rails.setMatrixAt(i, value));
+    posts.instanceMatrix.needsUpdate = true;
+    rails.instanceMatrix.needsUpdate = true;
+    return [posts, rails];
+}
+return {
+    roadGroup,
+    get roadCameraZ() { return roadCameraZ; },
+    set roadCameraZ(value) { roadCameraZ = value; },
+    roadStartZ,
+    roadEndZ,
+    roadLoopDelta,
+    roadTurnSpans,
+    roadPointAt,
+    roadCenterAt,
+    roadCenterAtWrapped,
+    roadCameraPoseAt,
+    roadCameraDefaultPoseAt,
+    constrainCameraToRoad,
+    keepRoadCameraAboveGround,
+    roadCameraDefaultPolarAngle,
+    hillTerrainGeometry,
+    ground,
+    roadMarkingColor,
+    roadStreamMeshes,
+    addRoadStreamSet,
+    fogMaterials,
+    fogToneByScene,
+    sceneBackgroundColors,
+    seededRandom,
+    randomRoadZ,
+    forestTreePosition,
+    createRoadsideFence,
+    aheadScenerySourceZ,
+    addRoadsideFog,
+    addAheadSceneryCopies,
+    updateRoadStream,
+    applyFogEnabledState
+};
+}
