@@ -482,6 +482,7 @@ const fpsCounter = document.getElementById('fps-counter');
 let lastFrameTime = 0;
 let fpsMeasureStart = performance.now();
 let fpsFrameCount = 0;
+let hasRenderedInitialFrame = false;
 const fpsTargetSelect = document.getElementById('fps-target');
 function setTargetFps(value) {
     const nextTarget = Number(value);
@@ -498,6 +499,10 @@ function setTargetFps(value) {
 fpsTargetSelect.addEventListener('change', () => setTargetFps(fpsTargetSelect.value));
 function renderAndMeasure(timestamp) {
     renderer.render(scene, camera);
+    if (!hasRenderedInitialFrame) {
+        hasRenderedInitialFrame = true;
+        document.getElementById('loading').classList.add('hidden');
+    }
     fpsFrameCount++;
     const fpsElapsed = timestamp - fpsMeasureStart;
     if (fpsElapsed >= 500) {
@@ -587,7 +592,7 @@ window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
 setScene(sceneFromPath(window.location.pathname), true, true);
-requestAnimationFrame(animate); document.getElementById('loading').classList.add('hidden');
+requestAnimationFrame(animate);
 } catch (error) {
     console.error(error); document.getElementById('loading').classList.add('hidden'); 
     document.getElementById('error').style.display = 'grid';
