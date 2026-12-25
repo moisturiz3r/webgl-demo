@@ -285,7 +285,8 @@ const fogToneByScene = {
 const sceneBackgroundColors = {
     road: 0x3b4e56,
     christmas: fogToneByScene.christmas,
-    hamster: 0x283047
+    hamster: 0x283047,
+    testing: 0x456177
 };
 const horizonFogDensity = 0.005;
 const hamsterHorizonFogDensity = 0.01;

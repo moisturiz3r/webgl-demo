@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createDemoOneAssetGallery } from './scenes/asset-testing.js';
 import { createHamsterScene } from './scenes/hamster-room.js';
 import { createRoadWorld } from './shared/road-world.js';
 import { createSummerRoad } from './scenes/summer-road.js';
@@ -32,6 +33,7 @@ function setCameraFov(value) {
     selectedCameraFov = nextFov;
     camera.fov = nextFov;
     camera.updateProjectionMatrix();
+    if (currentScene === 'testing') configureAssetTestingCamera();
 }
 camera.position.set(0, 1.2, 9);
 const renderer = new THREE.WebGLRenderer({
@@ -181,6 +183,12 @@ const {
     summerScene,
     snowDriftGeometry
 );
+const assetTestingScene = createDemoOneAssetGallery(
+    THREE,
+    scene,
+    roadWorld.seededRandom
+);
+const { group: assetTestingGroup, galleryWidth, galleryHeight } = assetTestingScene;
 
 // Scene switching
 let currentScene = 'road';
@@ -189,7 +197,8 @@ const appRoutePath = `${appBasePath}/app`;
 const sceneDemoIds = {
     road: '01',
     christmas: '02',
-    hamster: '03'
+    hamster: '03',
+    testing: '04'
 };
 const scenesByDemoId = new Map(
     Object.entries(sceneDemoIds).map(([scene, demoId]) => [demoId, scene])
@@ -197,7 +206,8 @@ const scenesByDemoId = new Map(
 const legacyScenesByPath = new Map([
     ['/d01', 'road'],
     ['/d02', 'christmas'],
-    ['/d03', 'hamster']
+    ['/d03', 'hamster'],
+    ['/d04', 'testing']
 ]);
 function sceneFromLocation(location, defaultDemo) {
     const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
@@ -221,14 +231,15 @@ function sceneUrl(name) {
 const sceneDescriptionKeys = {
     road: 'scene.road',
     christmas: 'scene.christmas',
-    hamster: 'scene.hamster'
+    hamster: 'scene.hamster',
+    testing: 'scene.testing'
 };
 function configureHamsterCamera() {
     const portrait = window.innerWidth / window.innerHeight < 1;
     camera.fov = selectedCameraFov;
     camera.updateProjectionMatrix();
     camera.position.set(0, portrait ? 7.2 : 5.2, portrait ? 15.5 : 10.5);
-    controls.target.set(0, 2.8, 0);
+    controls.target.set(0, 4.2, 0);
     controls.minAzimuthAngle = -Math.PI / 4;
     controls.maxAzimuthAngle = Math.PI / 4;
     controls.enableZoom = false;
@@ -239,39 +250,72 @@ function configureHamsterCamera() {
     manualCameraInput = false;
     lastManualCameraInput = performance.now();
 }
+function configureAssetTestingCamera() {
+    const verticalPadding = 2;
+    const halfFovTangent = Math.tan(THREE.MathUtils.degToRad(selectedCameraFov / 2));
+    const verticalDistance = (galleryHeight + verticalPadding) / (2 * halfFovTangent);
+    const horizontalDistance = (galleryWidth + 4) / (2 * halfFovTangent * camera.aspect);
+    const distance = Math.max(verticalDistance, horizontalDistance);
+    controls.target.set(0, galleryHeight / 2, 0);
+    camera.position.set(0, controls.target.y + distance * 0.08, distance);
+    controls.minAzimuthAngle = -THREE.MathUtils.degToRad(80);
+    controls.maxAzimuthAngle = THREE.MathUtils.degToRad(80);
+    controls.minPolarAngle = roadCameraMinPolarAngle;
+    controls.maxPolarAngle = Math.PI / 2 + THREE.MathUtils.degToRad(4);
+    controls.maxDistance = Math.max(15, distance + 2);
+    camera.far = Math.max(250, distance + 100);
+    camera.fov = selectedCameraFov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(controls.target);
+    controls.update();
+}
 function setScene(name, updateUrl = true, replaceUrl = false) {
     currentScene = name;
     manualCameraInput = false;
     lastManualCameraInput = performance.now();
     document.getElementById('scene-description').textContent =
         translate(sceneDescriptionKeys[name]);
-    document.querySelector('.interface').classList.toggle('christmas-theme', name !== 'road');
+    document.querySelector('.interface').classList.toggle(
+        'christmas-theme',
+        name === 'christmas' || name === 'hamster'
+    );
     document.querySelectorAll('[data-scene]').forEach(button => {
         button.classList.toggle( 'active', button.dataset.scene === name );
     });
     roadGroup.visible = name === 'road';
     christmasGroup.visible = name === 'christmas';
     hamsterGroup.visible = name === 'hamster';
+    assetTestingGroup.visible = name === 'testing';
     const backgroundColor = sceneBackgroundColors[name];
     const fogColor = new THREE.Color(backgroundColor);
     scene.background = fogColor;
     applyFogEnabledState();
     const isHamster = name === 'hamster';
+    const isAssetTesting = name === 'testing';
     ambientLight.intensity = isHamster ? 0.1 : 0.72;
     sunLight.visible = !isHamster;
     sunLight.castShadow = !isHamster && renderer.shadowMap.enabled;
     controls.enabled = true;
     controls.enableZoom = false;
-    purpleLight.visible = !isHamster;
-    goldLight.visible = !isHamster;
-    blueLight.visible = !isHamster;
+    purpleLight.visible = !isHamster && !isAssetTesting;
+    goldLight.visible = !isHamster && !isAssetTesting;
+    blueLight.visible = !isHamster && !isAssetTesting;
     if (isHamster) {
+        controls.maxDistance = 15;
+        camera.far = 250;
         controls.minPolarAngle = roadCameraMinPolarAngle;
         controls.maxPolarAngle = Math.PI / 2 + THREE.MathUtils.degToRad(4);
         configureHamsterCamera();
         if (sceneSpeedMultiplier === 1 || sceneSpeedMultiplier === 2) scheduleHamsterBlink(true);
         positionSunLight(controls.target, 8, 3, 3);
+    } else if (isAssetTesting) {
+        configureAssetTestingCamera();
+        positionSunLight(controls.target, 18, 12, 14);
     } else {
+        controls.maxDistance = 15;
+        controls.minAzimuthAngle = -THREE.MathUtils.degToRad(80);
+        controls.maxAzimuthAngle = THREE.MathUtils.degToRad(80);
+        camera.far = 250;
         camera.fov = selectedCameraFov;
         camera.updateProjectionMatrix();
         roadWorld.roadCameraZ = 60;
@@ -617,6 +661,12 @@ function animate(timestamp) {
             controls.target.lerp(hamsterCameraHomeTarget, returnBlend);
         }
         controls.update();
+        updateHamsterSnowfall(delta, t);
+        renderAndMeasure(timestamp);
+        return;
+    }
+    if (currentScene === 'testing') {
+        controls.update();
         renderAndMeasure(timestamp);
         return;
     }
@@ -668,12 +718,12 @@ function animate(timestamp) {
     controls.update();
     keepRoadCameraAboveGround();
     if (currentScene === 'christmas') updateChristmasSnowfall(delta, t);
-    if (currentScene === 'hamster') updateHamsterSnowfall(delta, t);
     renderAndMeasure(timestamp);
 }
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     if (currentScene === 'hamster') configureHamsterCamera();
+    else if (currentScene === 'testing') configureAssetTestingCamera();
     else {
         camera.fov = selectedCameraFov;
         camera.updateProjectionMatrix();

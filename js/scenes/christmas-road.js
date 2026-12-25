@@ -1,4 +1,6 @@
 // Generate Demo 2's winter road, forest, decorations, and animated snowfall.
+import { createGiftBoxes } from '../shared/gift-boxes.js';
+
 export function createChristmasRoad(THREE, scene, road, summer) {
     const {
         seededRandom, randomRoadZ, roadPointAt, roadCenterAt, roadStartZ, roadEndZ,
@@ -500,35 +502,9 @@ christmasGroup.add(
 
 // Demo 2 presents: reject placements that overlap trees or previously placed gifts.
 const presentCount = 240;
-const presentPalette = [0xd92f45, 0x16865a, 0x7650b5, 0xe9a528];
-const presentGeometry = new THREE.BoxGeometry(1, 1, 1);
-const presentBoxes = new THREE.InstancedMesh(
-    presentGeometry,
-    new THREE.MeshLambertMaterial({ color: 0xffffff }),
-    presentCount
-);
-const presentLids = new THREE.InstancedMesh(
-    presentGeometry,
-    new THREE.MeshLambertMaterial({ color: 0xffffff }),
-    presentCount
-);
-const presentRibbonX = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.16, 1, 1),
-    new THREE.MeshLambertMaterial({ color: 0xffdc68 }),
-    presentCount
-);
-const presentRibbonZ = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 0.16),
-    new THREE.MeshLambertMaterial({ color: 0xffdc68 }),
-    presentCount
-);
-const presentBows = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.16, 6, 5),
-    new THREE.MeshLambertMaterial({ color: 0xffe6a0 }),
-    presentCount
-);
 const presentRandom = seededRandom(7822);
 const christmasPresentFootprints = [];
+const presentPlacements = [];
 for (let i = 0; i < presentCount; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     let point = null;
@@ -573,60 +549,21 @@ for (let i = 0; i < presentCount; i++) {
         }
     }
     if (point === null) throw new Error('Unable to place a Christmas present without overlap');
-    const height = size * 0.76;
     const rotation = new THREE.Quaternion().setFromAxisAngle(
         new THREE.Vector3(0, 1, 0),
         (presentRandom() - 0.5) * 0.5
     );
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, point.y + height / 2, point.z),
-        rotation,
-        new THREE.Vector3(size, height, size)
-    );
-    presentBoxes.setMatrixAt(i, detailMatrix);
-    const color = new THREE.Color(presentPalette[i % presentPalette.length]);
-    presentBoxes.setColorAt(i, color);
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, point.y + height + size * 0.1, point.z),
-        rotation,
-        new THREE.Vector3(size * 1.12, size * 0.2, size * 1.12)
-    );
-    presentLids.setMatrixAt(i, detailMatrix);
-    presentLids.setColorAt(i, color.clone().multiplyScalar(1.18));
-    const ribbonHeight = height + size * 0.2;
-    const ribbonExtra = size * 0.01;
-    detailMatrix.compose(
-        new THREE.Vector3(
-            point.x,
-            point.y + ribbonHeight / 2 + ribbonExtra / 2,
-            point.z
-        ),
-        rotation,
-        new THREE.Vector3(size, ribbonHeight + ribbonExtra, size * 1.14)
-    );
-    presentRibbonX.setMatrixAt(i, detailMatrix);
-    detailMatrix.compose(
-        new THREE.Vector3(
-            point.x,
-            point.y + ribbonHeight / 2 + ribbonExtra / 2,
-            point.z
-        ),
-        rotation,
-        new THREE.Vector3(size * 1.14, ribbonHeight + ribbonExtra, size)
-    );
-    presentRibbonZ.setMatrixAt(i, detailMatrix);
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, point.y + height + size * 0.22, point.z),
-        rotation,
-        new THREE.Vector3(size, size, size)
-    );
-    presentBows.setMatrixAt(i, detailMatrix);
+    presentPlacements.push({ point, size, rotation });
 }
-[presentBoxes, presentLids, presentRibbonX, presentRibbonZ, presentBows].forEach(mesh => {
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-});
-christmasGroup.add(presentBoxes, presentLids, presentRibbonX, presentRibbonZ, presentBows);
+const {
+    boxes: presentBoxes,
+    lids: presentLids,
+    ribbonX: presentRibbonX,
+    ribbonZ: presentRibbonZ,
+    bows: presentBows,
+    meshes: presentMeshes
+} = createGiftBoxes(THREE, presentPlacements);
+christmasGroup.add(...presentMeshes);
 
 // Demo 2 candy canes: assemble poles, three stripes, and curved hooks along the roadside.
 const candyCount = 60;

@@ -1,6 +1,6 @@
 const settingsUrl = new URL('../../default_settings.cfg', import.meta.url);
 const allowedValues = {
-    demo: new Set(['01', '02', '03']),
+    demo: new Set(['01', '02', '03', '04']),
     lighting: new Set(['low', 'medium', 'high']),
     detail: new Set(['low', 'medium', 'high', 'insane']),
     speed: new Set(['1', '2', '4']),

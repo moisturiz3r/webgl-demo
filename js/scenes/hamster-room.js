@@ -1,4 +1,6 @@
 // Build Demo 3's room, hamster model, and speed-driven animations.
+import { createGiftBoxes } from '../shared/gift-boxes.js';
+import { createPineTree } from '../assets/pine-foliage.js';
 import { createSpruceFoliageGenerator } from '../shared/spruce-foliage.js';
 
 export function createHamsterScene(
@@ -260,16 +262,16 @@ addHamsterBox(
     roomTrimMaterial
 );
 
-const backForestLight = new THREE.PointLight(0xfff1dc, 300, 320, 2);
+const backForestLight = new THREE.PointLight(0xfff1dc, 120, 320, 2);
 backForestLight.position.set(backWindowCenterX, 22, backWallCenterZ - 6);
 hamsterGroup.add(backForestLight);
-const sideForestLight = new THREE.PointLight(0xfff1dc, 300, 320, 2);
+const sideForestLight = new THREE.PointLight(0xfff1dc, 120, 320, 2);
 sideForestLight.position.set(sideWallCenterX + 6, 22, sideWindowCenterZ);
 hamsterGroup.add(sideForestLight);
 
 // Demo 3 exterior view: reuse shared spruce and cloud assets beyond both windows.
 const outsideGroundMaterial = new THREE.MeshLambertMaterial({ color: 0xe8eef6 });
-addHamsterBox(245, 0.3, 174, 62.5, roomFloorTopY - 0.15, -103, outsideGroundMaterial);
+addHamsterBox(245, 0.3, 182, 62.5, roomFloorTopY - 0.15, -99, outsideGroundMaterial);
 addHamsterBox(
     175.825,
     0.3,
@@ -286,10 +288,10 @@ const outsideClouds = summerScene.clouds.map(sourceCloud => (
     new THREE.InstancedMesh(sourceCloud.geometry, sourceCloud.material, outsideCloudsPerShape)
 ));
 const outsideCloudZones = [
-    { minX: -30, maxX: 15, minZ: -23, maxZ: -19 },
-    { minX: 25, maxX: 29, minZ: -10, maxZ: 7 },
-    { minX: -45, maxX: 45, minZ: -105, maxZ: -24 },
-    { minX: 26, maxX: 130, minZ: -50, maxZ: 100 }
+    { minX: -30, maxX: 15, minZ: -43, maxZ: -37 },
+    { minX: 43, maxX: 49, minZ: -10, maxZ: 7 },
+    { minX: -45, maxX: 45, minZ: -120, maxZ: -40 },
+    { minX: 44, maxX: 130, minZ: -50, maxZ: 100 }
 ];
 const outsideCloudUp = new THREE.Vector3(0, 1, 0);
 const outsideCloudQuaternion = new THREE.Quaternion();
@@ -300,10 +302,10 @@ for (let i = 0; i < outsideCloudCount; i++) {
     const x = zone.minX + outsideCloudRandom() * (zone.maxX - zone.minX);
     const z = zone.minZ + outsideCloudRandom() * (zone.maxZ - zone.minZ);
     const y = i < 18 && zoneIndex === 1
-        ? 11.2 + outsideCloudRandom() * 1.4
+        ? 20 + outsideCloudRandom() * 2
         : i < 18
-            ? 14.5 + outsideCloudRandom() * 1.6
-            : 15 + outsideCloudRandom() * 5;
+            ? 22 + outsideCloudRandom() * 2
+            : 24 + outsideCloudRandom() * 8;
     const scale = (0.35 + outsideCloudRandom() * 0.3) * 3;
     const cloudShape = i % outsideClouds.length;
     const cloudIndex = Math.floor(i / outsideClouds.length);
@@ -323,6 +325,7 @@ outsideClouds.forEach(cloud => {
     cloud.instanceMatrix.needsUpdate = true;
     hamsterGroup.add(cloud);
 });
+
 const outsideTreeRandom = seededRandom(4317);
 const outsideTreePositions = [];
 const outsideTreeFootprints = [];
@@ -414,114 +417,48 @@ outsideTreeCrowns.instanceMatrix.needsUpdate = true;
 if (outsideTreeCrowns.instanceColor) outsideTreeCrowns.instanceColor.needsUpdate = true;
 hamsterGroup.add(outsideTreeTrunks, outsideTreeCrowns);
 
-const outsidePlantRandom = seededRandom(9941);
-const outsidePlantZones = [
-    { minX: -14, maxX: 8, minZ: -28, maxZ: -17 },
-    { minX: -45, maxX: 45, minZ: -180, maxZ: -30 },
-    { minX: 18, maxX: 45, minZ: -15, maxZ: 12 },
-    { minX: 45, maxX: 95, minZ: -30, maxZ: -15 },
-    { minX: 60, maxX: 120, minZ: -95, maxZ: -30 },
-    { minX: 95, maxX: 175, minZ: -165, maxZ: -90 },
-    { minX: 45, maxX: 180, minZ: -8, maxZ: 100 }
-];
-const outsidePlantFootprints = [];
-function placeOutsidePlant(radius, assetName) {
-    for (let attempt = 0; attempt < 5000; attempt++) {
-        const zone = outsidePlantZones[Math.floor(outsidePlantRandom() * outsidePlantZones.length)];
-        const x = zone.minX + outsidePlantRandom() * (zone.maxX - zone.minX);
-        const z = zone.minZ + outsidePlantRandom() * (zone.maxZ - zone.minZ);
-        const overlapsTree = outsideTreeFootprints.some(footprint => {
-            const dx = x - footprint.x;
-            const dz = z - footprint.z;
-            const minDistance = radius + footprint.radius;
-            return dx * dx + dz * dz < minDistance * minDistance;
-        });
-        if (overlapsTree) continue;
-        const overlapsPlant = outsidePlantFootprints.some(footprint => {
-            const dx = x - footprint.x;
-            const dz = z - footprint.z;
-            const minDistance = radius + footprint.radius;
-            return dx * dx + dz * dz < minDistance * minDistance;
-        });
-        if (overlapsPlant) continue;
-        outsidePlantFootprints.push({ x, z, radius });
-        return { x, y: roomFloorTopY, z };
-    }
-    throw new Error(`Unable to place exterior ${assetName} without overlap`);
-}
-
-const outsideBushCount = 100;
-const outsideBushes = new THREE.InstancedMesh(
-    summerScene.bushes.geometry,
-    summerScene.bushes.material,
-    outsideBushCount * summerScene.bushLobesPerBush
+const outsidePineScale = 2.5;
+const outsidePinePosition = {
+    x: sideWallCenterX + 5.5,
+    z: sideWindowCenterZ - 3.5
+};
+const outsidePineFootprintRadius = 1.7 * outsidePineScale + 0.25;
+outsideTreeFootprints.push({
+    x: outsidePinePosition.x,
+    z: outsidePinePosition.z,
+    radius: outsidePineFootprintRadius
+});
+const outsidePine = createPineTree(THREE, seededRandom(4317));
+outsidePine.position.set(
+    outsidePinePosition.x,
+    roomFloorTopY,
+    outsidePinePosition.z
 );
-const outsideBushQuaternion = new THREE.Quaternion();
-const outsideBushBaseScale = new THREE.Vector3();
-const outsideBushLobeScale = new THREE.Vector3();
-const outsideBushPosition = new THREE.Vector3();
-const outsideBushUp = new THREE.Vector3(0, 1, 0);
-const outsideBushColor = new THREE.Color();
-const outsideBushMatrix = new THREE.Matrix4();
-for (let i = 0; i < outsideBushCount; i++) {
-    const height = 0.3 + outsidePlantRandom() * 0.12;
-    outsideBushBaseScale.set(
-        0.62 + outsidePlantRandom() * 0.12,
-        height,
-        0.62 + outsidePlantRandom() * 0.12
-    );
-    const bushRadius = Math.max(outsideBushBaseScale.x, outsideBushBaseScale.z) * 1.5 + 0.15;
-    const point = placeOutsidePlant(bushRadius, 'bush');
-    outsideBushQuaternion.setFromAxisAngle(outsideBushUp, outsidePlantRandom() * Math.PI);
-    for (let lobe = 0; lobe < summerScene.bushLobesPerBush; lobe++) {
-        const lobeFactor = summerScene.bushLobeFactors[lobe];
-        outsideBushLobeScale.set(
-            outsideBushBaseScale.x * lobeFactor,
-            height * (lobe === 0 ? 1 : 0.82),
-            outsideBushBaseScale.z * lobeFactor
-        );
-        outsideBushPosition.set(
-            summerScene.bushLobeOffsets[lobe].x * outsideBushBaseScale.x,
-            0,
-            summerScene.bushLobeOffsets[lobe].z * outsideBushBaseScale.z
-        ).applyQuaternion(outsideBushQuaternion);
-        const lobeIndex = i * summerScene.bushLobesPerBush + lobe;
-        outsideBushMatrix.compose(
-            new THREE.Vector3(
-                point.x + outsideBushPosition.x,
-                point.y + outsideBushLobeScale.y * 0.78,
-                point.z + outsideBushPosition.z
-            ),
-            outsideBushQuaternion,
-            outsideBushLobeScale
-        );
-        outsideBushes.setMatrixAt(lobeIndex, outsideBushMatrix);
-        summerScene.bushes.getColorAt(
-            Math.floor(outsidePlantRandom() * summerScene.bushes.count),
-            outsideBushColor
-        );
-        outsideBushes.setColorAt(
-            lobeIndex,
-            outsideBushColor.clone().multiplyScalar(0.9 + outsidePlantRandom() * 0.25)
-        );
-    }
-}
-outsideBushes.instanceMatrix.needsUpdate = true;
-if (outsideBushes.instanceColor) outsideBushes.instanceColor.needsUpdate = true;
-hamsterGroup.add(outsideBushes);
+outsidePine.scale.setScalar(outsidePineScale);
+hamsterGroup.add(outsidePine);
 
 const outsideSnowClumpRandom = seededRandom(4421);
 const outsideSnowClumpZones = [
     { minX: -60, maxX: 185, minZ: -190, maxZ: -16 },
     { minX: 14.175, maxX: 190, minZ: -16, maxZ: 110 }
 ];
-const outsideSnowClumpFootprints = [];
-function placeOutsideSnowClump(radius, assetName) {
+const outsideSnowClumpZoneAreas = outsideSnowClumpZones.map(
+    zone => (zone.maxX - zone.minX) * (zone.maxZ - zone.minZ)
+);
+const outsideSnowClumpTotalZoneArea = outsideSnowClumpZoneAreas.reduce(
+    (total, area) => total + area,
+    0
+);
+const outsideSnowBankFootprints = [];
+const outsideSnowPatchFootprints = [];
+function placeOutsideSnowClump(radius, assetName, occupiedSnowFootprints) {
     for (let attempt = 0; attempt < 5000; attempt++) {
-        const zone = outsideSnowClumpZones[Math.floor(
-            outsideSnowClumpRandom() * outsideSnowClumpZones.length
-        )];
-        const x = zone.minX + outsideSnowClumpRandom() * (zone.maxX - zone.minX);
+        const zoneRoll = outsideSnowClumpRandom() * outsideSnowClumpTotalZoneArea;
+        const zoneIndex = zoneRoll < outsideSnowClumpZoneAreas[0] ? 0 : 1;
+        const zone = outsideSnowClumpZones[zoneIndex];
+        const xInset = zoneIndex === 1 ? radius : 0;
+        const x = zone.minX + xInset
+            + outsideSnowClumpRandom() * (zone.maxX - zone.minX - 2 * xInset);
         const z = zone.minZ + outsideSnowClumpRandom() * (zone.maxZ - zone.minZ);
         const overlapsTree = outsideTreeFootprints.some(footprint => {
             const dx = x - footprint.x;
@@ -530,33 +467,26 @@ function placeOutsideSnowClump(radius, assetName) {
             return dx * dx + dz * dz < minDistance * minDistance;
         });
         if (overlapsTree) continue;
-        const overlapsBush = outsidePlantFootprints.some(footprint => {
-            const dx = x - footprint.x;
-            const dz = z - footprint.z;
-            const minDistance = radius + footprint.radius;
-            return dx * dx + dz * dz < minDistance * minDistance;
-        });
-        if (overlapsBush) continue;
-        const overlapsSnow = outsideSnowClumpFootprints.some(footprint => {
+        const overlapsSnow = occupiedSnowFootprints.some(footprint => {
             const dx = x - footprint.x;
             const dz = z - footprint.z;
             const minDistance = radius + footprint.radius;
             return dx * dx + dz * dz < minDistance * minDistance;
         });
         if (overlapsSnow) continue;
-        outsideSnowClumpFootprints.push({ x, z, radius });
+        occupiedSnowFootprints.push({ x, z, radius });
         return { x, y: roomFloorTopY, z };
     }
     throw new Error(`Unable to place exterior ${assetName} without overlap`);
 }
 
-const outsideSnowBankCount = 300;
+const outsideSnowBankCount = 800;
 const outsideSnowBanks = new THREE.InstancedMesh(
     snowDriftGeometry,
     new THREE.MeshLambertMaterial({ color: 0xf5f8fc }),
     outsideSnowBankCount
 );
-const outsideSnowPatchCount = 220;
+const outsideSnowPatchCount = 1500;
 const outsideSnowPatches = new THREE.InstancedMesh(
     snowDriftGeometry,
     new THREE.MeshLambertMaterial({ color: 0xffffff }),
@@ -570,7 +500,7 @@ for (let i = 0; i < outsideSnowBankCount; i++) {
     const height = 0.32 + outsideSnowClumpRandom() * 0.32;
     const length = 1.7 + outsideSnowClumpRandom() * 2.2;
     const radius = Math.hypot(width, length) * 0.75 + 0.15;
-    const point = placeOutsideSnowClump(radius, 'snowbank');
+    const point = placeOutsideSnowClump(radius, 'snowbank', outsideSnowBankFootprints);
     const rotation = new THREE.Quaternion().setFromAxisAngle(
         outsideSnowUp,
         outsideSnowClumpRandom() * Math.PI
@@ -591,7 +521,7 @@ for (let i = 0; i < outsideSnowPatchCount; i++) {
         0.5 + outsideSnowClumpRandom() * 1.2
     );
     const radius = Math.hypot(patchScale.x, patchScale.z) * 0.75 + 0.15;
-    const point = placeOutsideSnowClump(radius, 'snow patch');
+    const point = placeOutsideSnowClump(radius, 'snow patch', outsideSnowPatchFootprints);
     const rotation = new THREE.Quaternion().setFromAxisAngle(
         outsideSnowUp,
         outsideSnowClumpRandom() * Math.PI
@@ -632,7 +562,7 @@ for (let i = 0; i < outsideSnowflakeCapacity; i++) {
     outsideSnowBaseZ[i] = pointZ;
     outsideSnowGroundHeights[i] = roomFloorTopY;
     outsideSnowPositions[index] = pointX;
-    outsideSnowPositions[index + 1] = roomFloorTopY + 4 + outsideSnowflakeRandom() * 16;
+    outsideSnowPositions[index + 1] = roomFloorTopY + 14 + outsideSnowflakeRandom() * 16;
     outsideSnowPositions[index + 2] = pointZ;
     outsideSnowWindPhases[i] = outsideSnowflakeRandom() * Math.PI * 2;
     outsideSnowFallSpeeds[i] = 1.2 + outsideSnowflakeRandom() * 1.8;
@@ -665,7 +595,7 @@ function updateHamsterSnowfall(delta, time) {
         const index = i * 3;
         let y = outsideSnowPositions[index + 1] - outsideSnowFallSpeeds[i] * delta;
         if (y < outsideSnowGroundHeights[i] + 0.5) {
-            y = outsideSnowGroundHeights[i] + 5 + outsideSnowflakeRandom() * 15;
+            y = outsideSnowGroundHeights[i] + 14 + outsideSnowflakeRandom() * 16;
         }
         const drift = time * 0.55 + outsideSnowWindPhases[i];
         outsideSnowPositions[index] = outsideSnowBaseX[i] + Math.sin(drift) * 0.45;
@@ -915,35 +845,9 @@ for (let i = 0; i < 15; i++) {
 }
 // Demo 3 presents: reject placements that overlap room obstacles or other gifts.
 const roomPresentCount = 182;
-const roomPresentPalette = [0xd92f45, 0x16865a, 0x7650b5, 0xe9a528];
-const roomPresentGeometry = new THREE.BoxGeometry(1, 1, 1);
-const roomPresentBoxes = new THREE.InstancedMesh(
-    roomPresentGeometry,
-    new THREE.MeshLambertMaterial({ color: 0xffffff }),
-    roomPresentCount
-);
-const roomPresentLids = new THREE.InstancedMesh(
-    roomPresentGeometry,
-    new THREE.MeshLambertMaterial({ color: 0xffffff }),
-    roomPresentCount
-);
-const roomPresentRibbonX = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.16, 1, 1),
-    new THREE.MeshLambertMaterial({ color: 0xffdc68 }),
-    roomPresentCount
-);
-const roomPresentRibbonZ = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 0.16),
-    new THREE.MeshLambertMaterial({ color: 0xffdc68 }),
-    roomPresentCount
-);
-const roomPresentBows = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.16, 6, 5),
-    new THREE.MeshLambertMaterial({ color: 0xffe6a0 }),
-    roomPresentCount
-);
 const roomPresentRandom = seededRandom(27519);
 const roomPresentFootprints = [];
+const roomPresentPlacements = [];
 const roomPresentObstacles = [
     { x: 0, z: 1.6, halfWidth: 2.95, halfDepth: 2.55 },
     { x: tvConsoleX, z: tvConsoleZ, halfWidth: 4.2, halfDepth: 1.2 },
@@ -1002,65 +906,21 @@ for (let i = 0; i < roomPresentCount; i++) {
         roomPresentFootprints.push({ x: point.x, z: point.z, radius });
     }
     if (point === null) throw new Error('Unable to place a room present without overlap');
-    const height = size * 0.76;
     const rotation = new THREE.Quaternion().setFromAxisAngle(
         new THREE.Vector3(0, 1, 0),
         (roomPresentRandom() - 0.5) * 0.5
     );
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, height / 2, point.z),
-        rotation,
-        new THREE.Vector3(size, height, size)
-    );
-    roomPresentBoxes.setMatrixAt(i, detailMatrix);
-    const color = new THREE.Color(roomPresentPalette[i % roomPresentPalette.length]);
-    roomPresentBoxes.setColorAt(i, color);
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, height + size * 0.1, point.z),
-        rotation,
-        new THREE.Vector3(size * 1.12, size * 0.2, size * 1.12)
-    );
-    roomPresentLids.setMatrixAt(i, detailMatrix);
-    roomPresentLids.setColorAt(i, color.clone().multiplyScalar(1.18));
-    const ribbonHeight = height + size * 0.2;
-    const ribbonExtra = size * 0.01;
-    const ribbonCenterY = ribbonHeight / 2 + ribbonExtra / 2;
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, ribbonCenterY, point.z),
-        rotation,
-        new THREE.Vector3(size, ribbonHeight + ribbonExtra, size * 1.14)
-    );
-    roomPresentRibbonX.setMatrixAt(i, detailMatrix);
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, ribbonCenterY, point.z),
-        rotation,
-        new THREE.Vector3(size * 1.14, ribbonHeight + ribbonExtra, size)
-    );
-    roomPresentRibbonZ.setMatrixAt(i, detailMatrix);
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, height + size * 0.22, point.z),
-        rotation,
-        new THREE.Vector3(size, size, size)
-    );
-    roomPresentBows.setMatrixAt(i, detailMatrix);
+    roomPresentPlacements.push({ point, size, rotation });
 }
-[
-    roomPresentBoxes,
-    roomPresentLids,
-    roomPresentRibbonX,
-    roomPresentRibbonZ,
-    roomPresentBows
-].forEach(mesh => {
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-});
-hamsterGroup.add(
-    roomPresentBoxes,
-    roomPresentLids,
-    roomPresentRibbonX,
-    roomPresentRibbonZ,
-    roomPresentBows
-);
+const {
+    boxes: roomPresentBoxes,
+    lids: roomPresentLids,
+    ribbonX: roomPresentRibbonX,
+    ribbonZ: roomPresentRibbonZ,
+    bows: roomPresentBows,
+    meshes: roomPresentMeshes
+} = createGiftBoxes(THREE, roomPresentPlacements);
+hamsterGroup.add(...roomPresentMeshes);
 
 // Demo 3 table: assemble the tabletop, apron, and legs.
 const tableTopY = 1.65;

@@ -1,12 +1,12 @@
-// Create the centered tiered foliage generator shared by both outdoor demos.
-export function createSpruceFoliageGenerator(
+// Create the centered tiered foliage generator shared by conifer species.
+export function createTieredFoliageGenerator(
     THREE,
     tierHeights,
     tierWidths,
     tierQuaternion,
     tierScale
 ) {
-    return function generateSpruceFoliage(
+    return function generateTieredFoliage(
         mesh,
         matrix,
         firstIndex,
@@ -46,4 +46,20 @@ export function createSpruceFoliageGenerator(
             });
         }
     };
+}
+
+export function createSpruceFoliageGenerator(
+    THREE,
+    tierHeights,
+    tierWidths,
+    tierQuaternion,
+    tierScale
+) {
+    return createTieredFoliageGenerator(
+        THREE,
+        tierHeights,
+        tierWidths,
+        tierQuaternion,
+        tierScale
+    );
 }
