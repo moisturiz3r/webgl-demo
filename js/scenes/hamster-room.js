@@ -1,5 +1,14 @@
 // Build Demo 3's room, hamster model, and speed-driven animations.
-export function createHamsterScene(THREE, scene, christmasStarGeometry, seededRandom) {
+import { createSpruceFoliageGenerator } from '../shared/spruce-foliage.js';
+
+export function createHamsterScene(
+    THREE,
+    scene,
+    christmasStarGeometry,
+    seededRandom,
+    summerScene,
+    snowDriftGeometry
+) {
 const hamsterGroup = new THREE.Group();
 const detailMatrix = new THREE.Matrix4();
 hamsterGroup.visible = false;
@@ -13,88 +22,792 @@ function addHamsterBox(width, height, depth, x, y, z, material) {
     return mesh;
 }
 
-// Demo 3 room shell: generate the floor, walls, window frame, glass, and snow accents.
+// Demo 3 room shell: generate the floor, walls, and window details.
 const roomWallMaterial = new THREE.MeshLambertMaterial({ color: 0xf0dcbf });
 const roomFloorMaterial = new THREE.MeshLambertMaterial({ color: 0x77482f });
 const roomTrimMaterial = new THREE.MeshLambertMaterial({ color: 0xffe6bd });
-addHamsterBox(30, 0.3, 28, 0, -0.15, -1, roomFloorMaterial);
-addHamsterBox(28, 13, 0.35, 0, 6.5, -8, roomWallMaterial);
-addHamsterBox(0.35, 13, 28, -14, 6.5, 5, roomWallMaterial);
-addHamsterBox(0.35, 13, 28, 14, 6.5, 5, roomWallMaterial);
-addHamsterBox(28, 0.35, 28, 0, 13, 5.5, roomWallMaterial);
+const roomFloorTopY = 0;
+const windowCenterY = 6.3;
+const windowFrameWidth = 12.42;
+const windowFrameHeight = 9.6;
+const windowGlassWidth = 11.4;
+const windowGlassHeight = windowFrameHeight - 1;
+const windowCrossbarWidth = windowFrameWidth - 0.8;
+const windowCrossbarHeight = windowFrameHeight - 0.8;
+const windowOpeningWidth = windowFrameWidth;
+const windowOpeningHeight = windowFrameHeight;
+const windowOpeningBottomY = windowCenterY - windowOpeningHeight / 2;
+const windowOpeningTopY = windowCenterY + windowOpeningHeight / 2;
+const windowSillY = windowOpeningBottomY - 0.1;
+const backWindowOriginalCenterX = -5.7;
+const backWindowExtensionRight = 3;
+const backWindowFrameWidth = windowFrameWidth + backWindowExtensionRight;
+const backWindowGlassWidth = windowGlassWidth + backWindowExtensionRight;
+const backWindowCrossbarWidth = backWindowFrameWidth - 0.8;
+const backWindowOpeningWidth = backWindowFrameWidth;
+const backWindowCenterX = backWindowOriginalCenterX + backWindowExtensionRight / 2;
+const sideWindowCenterZ = -1.5;
+const roomWallThickness = 0.35;
+const backWallCenterZ = -8;
+const sideWallCenterX = 14;
+const backWindowFrameZ = backWallCenterZ + roomWallThickness / 2 + 0.08;
+const sideWindowFrameX = sideWallCenterX - roomWallThickness / 2 - 0.08;
+addHamsterBox(28, 0.3, 41.175, 0, roomFloorTopY - 0.15, 12.4125, roomFloorMaterial);
+addHamsterBox(0.35, 16, 28, -14, 8, 5, roomWallMaterial);
+addHamsterBox(
+    28,
+    windowOpeningBottomY,
+    roomWallThickness,
+    0,
+    windowOpeningBottomY / 2,
+    backWallCenterZ,
+    roomWallMaterial
+);
+addHamsterBox(
+    28,
+    16 - windowOpeningTopY,
+    roomWallThickness,
+    0,
+    (16 + windowOpeningTopY) / 2,
+    backWallCenterZ,
+    roomWallMaterial
+);
+const backWindowLeftX = backWindowCenterX - backWindowOpeningWidth / 2;
+const backWindowRightX = backWindowCenterX + backWindowOpeningWidth / 2;
+addHamsterBox(
+    backWindowLeftX + 14,
+    16,
+    roomWallThickness,
+    (-14 + backWindowLeftX) / 2,
+    8,
+    backWallCenterZ,
+    roomWallMaterial
+);
+addHamsterBox(
+    14 - backWindowRightX,
+    16,
+    roomWallThickness,
+    (backWindowRightX + 14) / 2,
+    8,
+    backWallCenterZ,
+    roomWallMaterial
+);
+addHamsterBox(
+    roomWallThickness,
+    windowOpeningBottomY,
+    28,
+    sideWallCenterX,
+    windowOpeningBottomY / 2,
+    5,
+    roomWallMaterial
+);
+addHamsterBox(
+    roomWallThickness,
+    16 - windowOpeningTopY,
+    28,
+    sideWallCenterX,
+    (16 + windowOpeningTopY) / 2,
+    5,
+    roomWallMaterial
+);
+const sideWindowLeftZ = sideWindowCenterZ - windowOpeningWidth / 2;
+const sideWindowRightZ = sideWindowCenterZ + windowOpeningWidth / 2;
+addHamsterBox(
+    roomWallThickness,
+    16,
+    sideWindowLeftZ + 9,
+    sideWallCenterX,
+    8,
+    (-9 + sideWindowLeftZ) / 2,
+    roomWallMaterial
+);
+addHamsterBox(
+    roomWallThickness,
+    16,
+    19 - sideWindowRightZ,
+    sideWallCenterX,
+    8,
+    (sideWindowRightZ + 19) / 2,
+    roomWallMaterial
+);
+addHamsterBox(28, 0.35, 28, 0, 16, 5.5, roomWallMaterial);
 
-const windowGlassMaterial = new THREE.MeshLambertMaterial({ color: 0x8bc7e8, emissive: 0x16344d });
-addHamsterBox(6.2, 5.0, 0.12, -5.7, 6.0, -7.62, roomTrimMaterial);
-addHamsterBox(5.85, 4.65, 0.08, -5.7, 6.0, -7.52, windowGlassMaterial);
-addHamsterBox(0.12, 4.7, 0.1, -5.7, 6.0, -7.42, roomTrimMaterial);
-addHamsterBox(6.0, 0.12, 0.1, -5.7, 6.0, -7.42, roomTrimMaterial);
-for (let i = 0; i < 7; i++) {
-    const snowflake = new THREE.Mesh(
-        new THREE.SphereGeometry(0.07 + (i % 3) * 0.025, 6, 5),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
+const windowGlassMaterial = new THREE.MeshLambertMaterial({
+    color: 0x8bc7e8,
+    emissive: 0x16344d,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false
+});
+const windowFrameMaterial = new THREE.MeshLambertMaterial({ color: 0xc4996a });
+addHamsterBox(
+    0.42, windowFrameHeight, 0.16,
+    backWindowCenterX - (backWindowFrameWidth / 2 - 0.21),
+    windowCenterY,
+    backWindowFrameZ,
+    roomTrimMaterial
+);
+addHamsterBox(
+    0.42, windowFrameHeight, 0.16,
+    backWindowCenterX + (backWindowFrameWidth / 2 - 0.21),
+    windowCenterY,
+    backWindowFrameZ,
+    roomTrimMaterial
+);
+addHamsterBox(
+    backWindowFrameWidth,
+    0.42,
+    0.16,
+    backWindowCenterX,
+    windowCenterY - (windowFrameHeight / 2 - 0.2),
+    backWindowFrameZ,
+    roomTrimMaterial
+);
+addHamsterBox(
+    backWindowFrameWidth,
+    0.42,
+    0.16,
+    backWindowCenterX,
+    windowCenterY + (windowFrameHeight / 2 - 0.2),
+    backWindowFrameZ,
+    roomTrimMaterial
+);
+addHamsterBox(
+    backWindowGlassWidth, windowGlassHeight, 0.08,
+    backWindowCenterX, windowCenterY, backWindowFrameZ - 0.07, windowGlassMaterial
+);
+for (const paneX of [backWindowCenterX - 1.9, backWindowCenterX + 1.9]) {
+    addHamsterBox(
+        0.12,
+        windowCrossbarHeight,
+        0.1,
+        paneX,
+        windowCenterY,
+        backWindowFrameZ + 0.03,
+        windowFrameMaterial
     );
-    snowflake.position.set(-8.0 + (i % 4) * 1.5, 5.0 + Math.floor(i / 4) * 1.1, -7.4);
-    hamsterGroup.add(snowflake);
 }
+addHamsterBox(
+    backWindowCrossbarWidth, 0.14, 0.1,
+    backWindowCenterX, windowCenterY, backWindowFrameZ + 0.03, windowFrameMaterial
+);
+addHamsterBox(
+    backWindowOpeningWidth,
+    0.22,
+    0.34,
+    backWindowCenterX,
+    windowSillY,
+    backWindowFrameZ + 0.09,
+    roomTrimMaterial
+);
+addHamsterBox(
+    0.16, windowFrameHeight, 0.42,
+    sideWindowFrameX, windowCenterY, sideWindowCenterZ - 6, roomTrimMaterial
+);
+addHamsterBox(
+    0.16, windowFrameHeight, 0.42,
+    sideWindowFrameX, windowCenterY, sideWindowCenterZ + 6, roomTrimMaterial
+);
+addHamsterBox(
+    0.16,
+    0.42,
+    windowFrameWidth,
+    sideWindowFrameX,
+    windowCenterY - (windowFrameHeight / 2 - 0.2),
+    sideWindowCenterZ,
+    roomTrimMaterial
+);
+addHamsterBox(
+    0.16,
+    0.42,
+    windowFrameWidth,
+    sideWindowFrameX,
+    windowCenterY + (windowFrameHeight / 2 - 0.2),
+    sideWindowCenterZ,
+    roomTrimMaterial
+);
+addHamsterBox(
+    0.08, windowGlassHeight, windowGlassWidth,
+    sideWindowFrameX + 0.11, windowCenterY, sideWindowCenterZ, windowGlassMaterial
+);
+for (const paneZ of [sideWindowCenterZ - 1.9, sideWindowCenterZ + 1.9]) {
+    addHamsterBox(
+        0.1,
+        windowCrossbarHeight,
+        0.12,
+        sideWindowFrameX - 0.03,
+        windowCenterY,
+        paneZ,
+        windowFrameMaterial
+    );
+}
+addHamsterBox(
+    0.1,
+    0.14,
+    windowCrossbarWidth,
+    sideWindowFrameX - 0.03,
+    windowCenterY,
+    sideWindowCenterZ,
+    windowFrameMaterial
+);
+addHamsterBox(
+    0.34,
+    0.22,
+    windowOpeningWidth,
+    sideWindowFrameX - 0.09,
+    windowSillY,
+    sideWindowCenterZ,
+    roomTrimMaterial
+);
+
+const backForestLight = new THREE.PointLight(0xfff1dc, 300, 320, 2);
+backForestLight.position.set(backWindowCenterX, 22, backWallCenterZ - 6);
+hamsterGroup.add(backForestLight);
+const sideForestLight = new THREE.PointLight(0xfff1dc, 300, 320, 2);
+sideForestLight.position.set(sideWallCenterX + 6, 22, sideWindowCenterZ);
+hamsterGroup.add(sideForestLight);
+
+// Demo 3 exterior view: reuse shared spruce and cloud assets beyond both windows.
+const outsideGroundMaterial = new THREE.MeshLambertMaterial({ color: 0xe8eef6 });
+addHamsterBox(245, 0.3, 174, 62.5, roomFloorTopY - 0.15, -103, outsideGroundMaterial);
+addHamsterBox(
+    175.825,
+    0.3,
+    126,
+    102.0875,
+    roomFloorTopY - 0.15,
+    47,
+    outsideGroundMaterial
+);
+const outsideCloudRandom = seededRandom(1417);
+const outsideCloudCount = 360;
+const outsideCloudsPerShape = Math.ceil(outsideCloudCount / summerScene.clouds.length);
+const outsideClouds = summerScene.clouds.map(sourceCloud => (
+    new THREE.InstancedMesh(sourceCloud.geometry, sourceCloud.material, outsideCloudsPerShape)
+));
+const outsideCloudZones = [
+    { minX: -30, maxX: 15, minZ: -23, maxZ: -19 },
+    { minX: 25, maxX: 29, minZ: -10, maxZ: 7 },
+    { minX: -45, maxX: 45, minZ: -105, maxZ: -24 },
+    { minX: 26, maxX: 130, minZ: -50, maxZ: 100 }
+];
+const outsideCloudUp = new THREE.Vector3(0, 1, 0);
+const outsideCloudQuaternion = new THREE.Quaternion();
+const outsideCloudMatrix = new THREE.Matrix4();
+for (let i = 0; i < outsideCloudCount; i++) {
+    const zoneIndex = i < 18 ? i % 2 : 2 + i % 2;
+    const zone = outsideCloudZones[zoneIndex];
+    const x = zone.minX + outsideCloudRandom() * (zone.maxX - zone.minX);
+    const z = zone.minZ + outsideCloudRandom() * (zone.maxZ - zone.minZ);
+    const y = i < 18 && zoneIndex === 1
+        ? 11.2 + outsideCloudRandom() * 1.4
+        : i < 18
+            ? 14.5 + outsideCloudRandom() * 1.6
+            : 15 + outsideCloudRandom() * 5;
+    const scale = (0.35 + outsideCloudRandom() * 0.3) * 3;
+    const cloudShape = i % outsideClouds.length;
+    const cloudIndex = Math.floor(i / outsideClouds.length);
+    outsideCloudQuaternion.setFromAxisAngle(outsideCloudUp, outsideCloudRandom() * Math.PI * 2);
+    outsideCloudMatrix.compose(
+        new THREE.Vector3(x, y, z),
+        outsideCloudQuaternion,
+        new THREE.Vector3(
+            scale * (1.35 + outsideCloudRandom() * 1.1),
+            scale * (0.55 + outsideCloudRandom() * 0.8),
+            scale * (0.75 + outsideCloudRandom() * 1.05)
+        )
+    );
+    outsideClouds[cloudShape].setMatrixAt(cloudIndex, outsideCloudMatrix);
+}
+outsideClouds.forEach(cloud => {
+    cloud.instanceMatrix.needsUpdate = true;
+    hamsterGroup.add(cloud);
+});
+const outsideTreeRandom = seededRandom(4317);
+const outsideTreePositions = [];
+const outsideTreeFootprints = [];
+function addOutsideTreeZone(zone, count) {
+    for (let i = 0; i < count; i++) {
+        let placedTree = null;
+        for (let attempt = 0; attempt < 5000 && !placedTree; attempt++) {
+            const scale = 2.5 + outsideTreeRandom() * 0.1;
+            const x = zone.minX + outsideTreeRandom() * (zone.maxX - zone.minX);
+            const z = zone.minZ + outsideTreeRandom() * (zone.maxZ - zone.minZ);
+            const radius =
+                1.15 * 1.35 * 1.03 * scale + Math.SQRT2 * 0.04 * scale + 0.25;
+            const overlaps = outsideTreeFootprints.some(footprint => {
+                const dx = x - footprint.x;
+                const dz = z - footprint.z;
+                const minDistance = radius + footprint.radius;
+                return dx * dx + dz * dz < minDistance * minDistance;
+            });
+            if (!overlaps) {
+                placedTree = { x, z, scale };
+                outsideTreePositions.push(placedTree);
+                outsideTreeFootprints.push({ x, z, radius });
+            }
+        }
+        if (!placedTree) {
+            throw new Error(`Unable to place exterior tree ${i + 1} in ${zone.name}`);
+        }
+    }
+}
+addOutsideTreeZone({ name: 'back forest', minX: -45, maxX: 45, minZ: -115, maxZ: -30 }, 55);
+addOutsideTreeZone({ name: 'back horizon', minX: -45, maxX: 45, minZ: -180, maxZ: -115 }, 35);
+addOutsideTreeZone({ name: 'window gap', minX: 45, maxX: 95, minZ: -30, maxZ: -15 }, 10);
+addOutsideTreeZone({ name: 'bridge middle', minX: 60, maxX: 120, minZ: -95, maxZ: -30 }, 20);
+addOutsideTreeZone({ name: 'bridge horizon', minX: 95, maxX: 175, minZ: -165, maxZ: -90 }, 30);
+addOutsideTreeZone({ name: 'side forest', minX: 45, maxX: 125, minZ: -8, maxZ: 100 }, 65);
+addOutsideTreeZone({ name: 'side horizon', minX: 125, maxX: 180, minZ: -8, maxZ: 100 }, 30);
+const outsideTreeTierHeights = [1.55, 2.45, 3.25];
+const outsideTreeTierWidths = [1.35, 1.05, 0.78];
+const outsideTreeCrownColors = [0x34652d, 0x3c7132, 0x2e5e29];
+const outsideTreeTrunks = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.22, 0.28, 1.8, 6),
+    new THREE.MeshLambertMaterial({ color: 0x7a4d31 }),
+    outsideTreePositions.length
+);
+const outsideTreeCrowns = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1.15, 2, 7),
+    new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    outsideTreePositions.length * outsideTreeTierHeights.length
+);
+const outsideTreeTierQuaternion = new THREE.Quaternion();
+const outsideTreeTierScale = new THREE.Vector3();
+const generateOutsideSpruce = createSpruceFoliageGenerator(
+    THREE,
+    outsideTreeTierHeights,
+    outsideTreeTierWidths,
+    outsideTreeTierQuaternion,
+    outsideTreeTierScale
+);
+const outsideTreeMatrix = new THREE.Matrix4();
+const outsideTreeIdentity = new THREE.Quaternion();
+const outsideTreeShadeRandom = seededRandom(8021);
+for (let i = 0; i < outsideTreePositions.length; i++) {
+    const point = outsideTreePositions[i];
+    outsideTreeMatrix.compose(
+        new THREE.Vector3(point.x, roomFloorTopY + 0.9 * point.scale, point.z),
+        outsideTreeIdentity,
+        new THREE.Vector3(point.scale, point.scale, point.scale)
+    );
+    outsideTreeTrunks.setMatrixAt(i, outsideTreeMatrix);
+    const shade = 0.92 + outsideTreeShadeRandom() * 0.16;
+    generateOutsideSpruce(
+        outsideTreeCrowns,
+        outsideTreeMatrix,
+        i * outsideTreeTierHeights.length,
+        new THREE.Vector3(point.x, roomFloorTopY, point.z),
+        point.scale,
+        outsideTreeRandom,
+        outsideTreeTierHeights.length,
+        (tier, crownIndex) => {
+            outsideTreeCrowns.setColorAt(
+                crownIndex,
+                new THREE.Color(outsideTreeCrownColors[tier]).multiplyScalar(shade)
+            );
+        }
+    );
+}
+outsideTreeTrunks.instanceMatrix.needsUpdate = true;
+outsideTreeCrowns.instanceMatrix.needsUpdate = true;
+if (outsideTreeCrowns.instanceColor) outsideTreeCrowns.instanceColor.needsUpdate = true;
+hamsterGroup.add(outsideTreeTrunks, outsideTreeCrowns);
+
+const outsidePlantRandom = seededRandom(9941);
+const outsidePlantZones = [
+    { minX: -14, maxX: 8, minZ: -28, maxZ: -17 },
+    { minX: -45, maxX: 45, minZ: -180, maxZ: -30 },
+    { minX: 18, maxX: 45, minZ: -15, maxZ: 12 },
+    { minX: 45, maxX: 95, minZ: -30, maxZ: -15 },
+    { minX: 60, maxX: 120, minZ: -95, maxZ: -30 },
+    { minX: 95, maxX: 175, minZ: -165, maxZ: -90 },
+    { minX: 45, maxX: 180, minZ: -8, maxZ: 100 }
+];
+const outsidePlantFootprints = [];
+function placeOutsidePlant(radius, assetName) {
+    for (let attempt = 0; attempt < 5000; attempt++) {
+        const zone = outsidePlantZones[Math.floor(outsidePlantRandom() * outsidePlantZones.length)];
+        const x = zone.minX + outsidePlantRandom() * (zone.maxX - zone.minX);
+        const z = zone.minZ + outsidePlantRandom() * (zone.maxZ - zone.minZ);
+        const overlapsTree = outsideTreeFootprints.some(footprint => {
+            const dx = x - footprint.x;
+            const dz = z - footprint.z;
+            const minDistance = radius + footprint.radius;
+            return dx * dx + dz * dz < minDistance * minDistance;
+        });
+        if (overlapsTree) continue;
+        const overlapsPlant = outsidePlantFootprints.some(footprint => {
+            const dx = x - footprint.x;
+            const dz = z - footprint.z;
+            const minDistance = radius + footprint.radius;
+            return dx * dx + dz * dz < minDistance * minDistance;
+        });
+        if (overlapsPlant) continue;
+        outsidePlantFootprints.push({ x, z, radius });
+        return { x, y: roomFloorTopY, z };
+    }
+    throw new Error(`Unable to place exterior ${assetName} without overlap`);
+}
+
+const outsideBushCount = 100;
+const outsideBushes = new THREE.InstancedMesh(
+    summerScene.bushes.geometry,
+    summerScene.bushes.material,
+    outsideBushCount * summerScene.bushLobesPerBush
+);
+const outsideBushQuaternion = new THREE.Quaternion();
+const outsideBushBaseScale = new THREE.Vector3();
+const outsideBushLobeScale = new THREE.Vector3();
+const outsideBushPosition = new THREE.Vector3();
+const outsideBushUp = new THREE.Vector3(0, 1, 0);
+const outsideBushColor = new THREE.Color();
+const outsideBushMatrix = new THREE.Matrix4();
+for (let i = 0; i < outsideBushCount; i++) {
+    const height = 0.3 + outsidePlantRandom() * 0.12;
+    outsideBushBaseScale.set(
+        0.62 + outsidePlantRandom() * 0.12,
+        height,
+        0.62 + outsidePlantRandom() * 0.12
+    );
+    const bushRadius = Math.max(outsideBushBaseScale.x, outsideBushBaseScale.z) * 1.5 + 0.15;
+    const point = placeOutsidePlant(bushRadius, 'bush');
+    outsideBushQuaternion.setFromAxisAngle(outsideBushUp, outsidePlantRandom() * Math.PI);
+    for (let lobe = 0; lobe < summerScene.bushLobesPerBush; lobe++) {
+        const lobeFactor = summerScene.bushLobeFactors[lobe];
+        outsideBushLobeScale.set(
+            outsideBushBaseScale.x * lobeFactor,
+            height * (lobe === 0 ? 1 : 0.82),
+            outsideBushBaseScale.z * lobeFactor
+        );
+        outsideBushPosition.set(
+            summerScene.bushLobeOffsets[lobe].x * outsideBushBaseScale.x,
+            0,
+            summerScene.bushLobeOffsets[lobe].z * outsideBushBaseScale.z
+        ).applyQuaternion(outsideBushQuaternion);
+        const lobeIndex = i * summerScene.bushLobesPerBush + lobe;
+        outsideBushMatrix.compose(
+            new THREE.Vector3(
+                point.x + outsideBushPosition.x,
+                point.y + outsideBushLobeScale.y * 0.78,
+                point.z + outsideBushPosition.z
+            ),
+            outsideBushQuaternion,
+            outsideBushLobeScale
+        );
+        outsideBushes.setMatrixAt(lobeIndex, outsideBushMatrix);
+        summerScene.bushes.getColorAt(
+            Math.floor(outsidePlantRandom() * summerScene.bushes.count),
+            outsideBushColor
+        );
+        outsideBushes.setColorAt(
+            lobeIndex,
+            outsideBushColor.clone().multiplyScalar(0.9 + outsidePlantRandom() * 0.25)
+        );
+    }
+}
+outsideBushes.instanceMatrix.needsUpdate = true;
+if (outsideBushes.instanceColor) outsideBushes.instanceColor.needsUpdate = true;
+hamsterGroup.add(outsideBushes);
+
+const outsideSnowClumpRandom = seededRandom(4421);
+const outsideSnowClumpZones = [
+    { minX: -60, maxX: 185, minZ: -190, maxZ: -16 },
+    { minX: 14.175, maxX: 190, minZ: -16, maxZ: 110 }
+];
+const outsideSnowClumpFootprints = [];
+function placeOutsideSnowClump(radius, assetName) {
+    for (let attempt = 0; attempt < 5000; attempt++) {
+        const zone = outsideSnowClumpZones[Math.floor(
+            outsideSnowClumpRandom() * outsideSnowClumpZones.length
+        )];
+        const x = zone.minX + outsideSnowClumpRandom() * (zone.maxX - zone.minX);
+        const z = zone.minZ + outsideSnowClumpRandom() * (zone.maxZ - zone.minZ);
+        const overlapsTree = outsideTreeFootprints.some(footprint => {
+            const dx = x - footprint.x;
+            const dz = z - footprint.z;
+            const minDistance = radius + footprint.radius;
+            return dx * dx + dz * dz < minDistance * minDistance;
+        });
+        if (overlapsTree) continue;
+        const overlapsBush = outsidePlantFootprints.some(footprint => {
+            const dx = x - footprint.x;
+            const dz = z - footprint.z;
+            const minDistance = radius + footprint.radius;
+            return dx * dx + dz * dz < minDistance * minDistance;
+        });
+        if (overlapsBush) continue;
+        const overlapsSnow = outsideSnowClumpFootprints.some(footprint => {
+            const dx = x - footprint.x;
+            const dz = z - footprint.z;
+            const minDistance = radius + footprint.radius;
+            return dx * dx + dz * dz < minDistance * minDistance;
+        });
+        if (overlapsSnow) continue;
+        outsideSnowClumpFootprints.push({ x, z, radius });
+        return { x, y: roomFloorTopY, z };
+    }
+    throw new Error(`Unable to place exterior ${assetName} without overlap`);
+}
+
+const outsideSnowBankCount = 300;
+const outsideSnowBanks = new THREE.InstancedMesh(
+    snowDriftGeometry,
+    new THREE.MeshLambertMaterial({ color: 0xf5f8fc }),
+    outsideSnowBankCount
+);
+const outsideSnowPatchCount = 220;
+const outsideSnowPatches = new THREE.InstancedMesh(
+    snowDriftGeometry,
+    new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    outsideSnowPatchCount
+);
+const outsideSnowPatchColors = [0xe3edf7, 0xf2f6fb, 0xffffff];
+const outsideSnowUp = new THREE.Vector3(0, 1, 0);
+const outsideSnowMatrix = new THREE.Matrix4();
+for (let i = 0; i < outsideSnowBankCount; i++) {
+    const width = 1 + outsideSnowClumpRandom() * 0.9;
+    const height = 0.32 + outsideSnowClumpRandom() * 0.32;
+    const length = 1.7 + outsideSnowClumpRandom() * 2.2;
+    const radius = Math.hypot(width, length) * 0.75 + 0.15;
+    const point = placeOutsideSnowClump(radius, 'snowbank');
+    const rotation = new THREE.Quaternion().setFromAxisAngle(
+        outsideSnowUp,
+        outsideSnowClumpRandom() * Math.PI
+    );
+    outsideSnowMatrix.compose(
+        new THREE.Vector3(point.x, point.y + height * 0.22, point.z),
+        rotation,
+        new THREE.Vector3(width, height, length)
+    );
+    outsideSnowBanks.setMatrixAt(i, outsideSnowMatrix);
+}
+outsideSnowBanks.instanceMatrix.needsUpdate = true;
+hamsterGroup.add(outsideSnowBanks);
+for (let i = 0; i < outsideSnowPatchCount; i++) {
+    const patchScale = new THREE.Vector3(
+        0.8 + outsideSnowClumpRandom() * 1.8,
+        0.12 + outsideSnowClumpRandom() * 0.08,
+        0.5 + outsideSnowClumpRandom() * 1.2
+    );
+    const radius = Math.hypot(patchScale.x, patchScale.z) * 0.75 + 0.15;
+    const point = placeOutsideSnowClump(radius, 'snow patch');
+    const rotation = new THREE.Quaternion().setFromAxisAngle(
+        outsideSnowUp,
+        outsideSnowClumpRandom() * Math.PI
+    );
+    outsideSnowMatrix.compose(
+        new THREE.Vector3(point.x, point.y + patchScale.y * 0.5, point.z),
+        rotation,
+        patchScale
+    );
+    outsideSnowPatches.setMatrixAt(i, outsideSnowMatrix);
+    outsideSnowPatches.setColorAt(
+        i,
+        new THREE.Color(outsideSnowPatchColors[i % outsideSnowPatchColors.length])
+    );
+}
+outsideSnowPatches.instanceMatrix.needsUpdate = true;
+if (outsideSnowPatches.instanceColor) outsideSnowPatches.instanceColor.needsUpdate = true;
+hamsterGroup.add(outsideSnowPatches);
+
+const outsideSnowflakeCapacity = 2400;
+const outsideSnowflakeRandom = seededRandom(9371);
+const outsideSnowPositions = new Float32Array(outsideSnowflakeCapacity * 3);
+const outsideSnowGroundHeights = new Float32Array(outsideSnowflakeCapacity);
+const outsideSnowBaseX = new Float32Array(outsideSnowflakeCapacity);
+const outsideSnowBaseZ = new Float32Array(outsideSnowflakeCapacity);
+const outsideSnowWindPhases = new Float32Array(outsideSnowflakeCapacity);
+const outsideSnowFallSpeeds = new Float32Array(outsideSnowflakeCapacity);
+const outsideSnowZones = [
+    { minX: -55, maxX: 55, minZ: -189.5, maxZ: -17 },
+    { minX: 18, maxX: 189.5, minZ: -15.5, maxZ: 109.5 }
+];
+for (let i = 0; i < outsideSnowflakeCapacity; i++) {
+    const zone = outsideSnowZones[i % outsideSnowZones.length];
+    const pointX = zone.minX + outsideSnowflakeRandom() * (zone.maxX - zone.minX);
+    const pointZ = zone.minZ + outsideSnowflakeRandom() * (zone.maxZ - zone.minZ);
+    const index = i * 3;
+    outsideSnowBaseX[i] = pointX;
+    outsideSnowBaseZ[i] = pointZ;
+    outsideSnowGroundHeights[i] = roomFloorTopY;
+    outsideSnowPositions[index] = pointX;
+    outsideSnowPositions[index + 1] = roomFloorTopY + 4 + outsideSnowflakeRandom() * 16;
+    outsideSnowPositions[index + 2] = pointZ;
+    outsideSnowWindPhases[i] = outsideSnowflakeRandom() * Math.PI * 2;
+    outsideSnowFallSpeeds[i] = 1.2 + outsideSnowflakeRandom() * 1.8;
+}
+const outsideSnowGeometry = new THREE.BufferGeometry();
+outsideSnowGeometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(outsideSnowPositions, 3).setUsage(THREE.DynamicDrawUsage)
+);
+const outsideSnowfall = new THREE.Points(
+    outsideSnowGeometry,
+    new THREE.PointsMaterial({
+        color: 0xe9f3ff,
+        size: 0.16,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false
+    })
+);
+outsideSnowfall.frustumCulled = false;
+hamsterGroup.add(outsideSnowfall);
+let activeOutsideSnowflakeCount = 1400;
+outsideSnowGeometry.setDrawRange(0, activeOutsideSnowflakeCount);
+function setOutsideSnowflakeCount(count) {
+    activeOutsideSnowflakeCount = count;
+    outsideSnowGeometry.setDrawRange(0, activeOutsideSnowflakeCount);
+}
+function updateHamsterSnowfall(delta, time) {
+    for (let i = 0; i < activeOutsideSnowflakeCount; i++) {
+        const index = i * 3;
+        let y = outsideSnowPositions[index + 1] - outsideSnowFallSpeeds[i] * delta;
+        if (y < outsideSnowGroundHeights[i] + 0.5) {
+            y = outsideSnowGroundHeights[i] + 5 + outsideSnowflakeRandom() * 15;
+        }
+        const drift = time * 0.55 + outsideSnowWindPhases[i];
+        outsideSnowPositions[index] = outsideSnowBaseX[i] + Math.sin(drift) * 0.45;
+        outsideSnowPositions[index + 1] = y;
+        outsideSnowPositions[index + 2] = outsideSnowBaseZ[i] + Math.cos(drift * 0.8) * 0.3;
+    }
+    outsideSnowGeometry.attributes.position.needsUpdate = true;
+}
+
+// Demo 3 desk: place a small table and warm lamp in the back-right corner.
+const deskTableX = 12.1;
+const deskTableZ = -6.5;
+const deskTableTopY = 1.45;
+const deskTableMaterial = new THREE.MeshLambertMaterial({ color: 0x573a28 });
+const deskTableTopMaterial = new THREE.MeshLambertMaterial({ color: 0x805638 });
+const deskLampMetalMaterial = new THREE.MeshLambertMaterial({ color: 0x76502e });
+const deskLampBaseMaterial = new THREE.MeshLambertMaterial({ color: 0x080808 });
+addHamsterBox(2.0, 0.14, 1.4, deskTableX, deskTableTopY, deskTableZ, deskTableTopMaterial);
+for (const xOffset of [-0.84, 0.84]) {
+    for (const zOffset of [-0.54, 0.54]) {
+        addHamsterBox(
+            0.12,
+            1.38,
+            0.12,
+            deskTableX + xOffset,
+            0.69,
+            deskTableZ + zOffset,
+            deskTableMaterial
+        );
+    }
+}
+addHamsterBox(1.75, 0.2, 0.1, deskTableX, 1.25, deskTableZ - 0.55, deskTableMaterial);
+addHamsterBox(1.75, 0.2, 0.1, deskTableX, 1.25, deskTableZ + 0.55, deskTableMaterial);
+const deskLampBulbMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffe2a1,
+    toneMapped: false
+});
+function addDeskBulbStand(x, z, surfaceY, lightIntensity = 14) {
+    const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.32, 0.1, 12),
+        deskLampBaseMaterial
+    );
+    base.position.set(x, surfaceY + 0.04, z);
+    hamsterGroup.add(base);
+
+    addHamsterBox(0.07, 0.34, 0.07, x, surfaceY + 0.26, z, deskLampMetalMaterial);
+    const socket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.075, 0.14, 8),
+        deskLampMetalMaterial
+    );
+    socket.position.set(x, surfaceY + 0.48, z);
+    hamsterGroup.add(socket);
+
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), deskLampBulbMaterial);
+    bulb.position.set(x, surfaceY + 0.64, z);
+    hamsterGroup.add(bulb);
+
+    const light = new THREE.PointLight(0xffbd70, lightIntensity, 18, 2);
+    light.position.copy(bulb.position);
+    hamsterGroup.add(light);
+}
+addDeskBulbStand(deskTableX, deskTableZ, deskTableTopY + 0.07);
+addDeskBulbStand(-2.25, 3.6, 1.89, 22);
+const hamsterCameraFillLight = new THREE.PointLight(0xc9dcff, 60, 30, 2);
+hamsterCameraFillLight.position.set(0, 9, 11);
+hamsterGroup.add(hamsterCameraFillLight);
 
 // Demo 3 television stand: assemble the console, drawers, frame, and supporting legs.
 const tvConsoleX = -5.7;
-const tvConsoleMaterial = new THREE.MeshLambertMaterial({ color: 0x626c74 });
-const tvConsoleTopMaterial = new THREE.MeshLambertMaterial({ color: 0x828c94 });
-const tvDrawerMaterial = new THREE.MeshLambertMaterial({ color: 0x505a63 });
+const tvConsoleZ = -4.5;
+const tvConsoleTopY = 1.89;
+const tvConsoleLift = tvConsoleTopY - 0.955;
+const tvConsoleLegHeight = 0.4;
+const tvConsoleBodyHeight = tvConsoleTopY - 0.14 - tvConsoleLegHeight;
+const tvConsoleBodyScale = tvConsoleBodyHeight / 0.65;
+const tvConsoleBodyCenterY = tvConsoleLegHeight + tvConsoleBodyHeight / 2;
+const tvDrawerHeight = 0.2 * tvConsoleBodyScale;
+const tvDrawerRows = [0.31, 0.54].map(
+    y => tvConsoleLegHeight + (y - 0.165) * tvConsoleBodyScale + 0.08
+);
+const tvConsoleMaterial = new THREE.MeshLambertMaterial({ color: 0x9ca3a9 });
+const tvConsoleTopMaterial = new THREE.MeshLambertMaterial({ color: 0xc2c8cd });
+const tvDrawerMaterial = new THREE.MeshLambertMaterial({ color: 0x858d93 });
 const tvHandleMaterial = new THREE.MeshLambertMaterial({ color: 0x303940 });
+const tvHandlePlateMaterial = new THREE.MeshLambertMaterial({ color: 0xb2b8bd });
 const tvFrameMaterial = new THREE.MeshLambertMaterial({ color: 0x707a83 });
-const tvStandMaterial = new THREE.MeshLambertMaterial({ color: 0x424c55 });
+const tvStandMaterial = new THREE.MeshLambertMaterial({ color: 0x687179 });
 const tvOffScreenMaterial = new THREE.MeshBasicMaterial({ color: 0x05070a });
-addHamsterBox(4.0, 0.65, 0.82, tvConsoleX, 0.49, -7.15, tvConsoleMaterial);
-addHamsterBox(4.25, 0.14, 1.1, tvConsoleX, 0.885, -7.15, tvConsoleTopMaterial);
-for (const x of [tvConsoleX - 1.65, tvConsoleX + 1.65]) {
-    for (const z of [-7.56, -6.9]) {
-        addHamsterBox(0.18, 0.28, 0.18, x, 0.14, z, tvStandMaterial);
+const tvHandlePostGeometry = new THREE.CylinderGeometry(0.025, 0.025, 0.09, 8);
+const tvHandleGripGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.28, 10);
+function addTvDrawerPuller(x, y) {
+    addHamsterBox(0.32, 0.13, 0.035, x, y, tvConsoleZ + 0.89, tvHandlePlateMaterial);
+    for (const xOffset of [-0.1, 0.1]) {
+        const post = new THREE.Mesh(tvHandlePostGeometry, tvHandleMaterial);
+        post.position.set(x + xOffset, y, tvConsoleZ + 0.93);
+        post.rotation.x = Math.PI / 2;
+        hamsterGroup.add(post);
+    }
+    const grip = new THREE.Mesh(tvHandleGripGeometry, tvHandleMaterial);
+    grip.position.set(x, y, tvConsoleZ + 0.97);
+    grip.rotation.z = Math.PI / 2;
+    hamsterGroup.add(grip);
+}
+addHamsterBox(
+    6.8,
+    tvConsoleBodyHeight,
+    1.64,
+    tvConsoleX,
+    tvConsoleBodyCenterY,
+    tvConsoleZ,
+    tvConsoleMaterial
+);
+addHamsterBox(7.0, 0.14, 2.2, tvConsoleX, 0.885 + tvConsoleLift, tvConsoleZ, tvConsoleTopMaterial);
+for (const x of [tvConsoleX - 2.85, tvConsoleX + 2.85]) {
+    for (const z of [tvConsoleZ - 0.68, tvConsoleZ + 0.68]) {
+        addHamsterBox(0.18, tvConsoleLegHeight, 0.18, x, tvConsoleLegHeight / 2, z, tvStandMaterial);
     }
 }
-for (const x of [tvConsoleX - 1.2, tvConsoleX, tvConsoleX + 1.2]) {
-    for (const y of [0.31, 0.54]) {
-        addHamsterBox(1.05, 0.17, 0.04, x, y, -6.70, tvDrawerMaterial);
-        addHamsterBox(0.16, 0.035, 0.035, x, y, -6.66, tvHandleMaterial);
+for (const x of [tvConsoleX - 1.95, tvConsoleX, tvConsoleX + 1.95]) {
+    for (const y of tvDrawerRows) {
+        addHamsterBox(1.85, tvDrawerHeight, 0.06, x, y, tvConsoleZ + 0.84, tvDrawerMaterial);
+        addTvDrawerPuller(x, y);
     }
 }
-addHamsterBox(3.35, 1.95, 0.18, tvConsoleX, 2.0, -7.3, tvFrameMaterial);
-addHamsterBox(3.12, 1.7, 0.04, tvConsoleX, 2.0, -7.18, tvOffScreenMaterial);
-const tvLegGeometry = new THREE.CylinderGeometry(0.11, 0.16, 1, 8);
-const tvLegUp = new THREE.Vector3(0, 1, 0);
-const tvStandTop = new THREE.Vector3(tvConsoleX, 1.25, -7.75);
-const tvStandFoot = new THREE.Vector3(tvConsoleX, 1.025, -7.58);
-const tvStandDirection = new THREE.Vector3().subVectors(tvStandFoot, tvStandTop);
-const tvCenterLeg = new THREE.Mesh(tvLegGeometry, tvStandMaterial);
-tvCenterLeg.position.copy(tvStandTop).add(tvStandFoot).multiplyScalar(0.5);
-tvCenterLeg.quaternion.setFromUnitVectors(tvLegUp, tvStandDirection.clone().normalize());
-tvCenterLeg.scale.y = tvStandDirection.length();
-hamsterGroup.add(tvCenterLeg);
-addHamsterBox(1.25, 0.07, 0.6, tvConsoleX, 0.99, -7.3, tvStandMaterial);
-
-// Demo 3 wall garland: build the curved strand and distribute colored bulbs along it.
-const garlandCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-12, 9.8, -7.42),
-    new THREE.Vector3(-7, 8.6, -7.42),
-    new THREE.Vector3(-2, 9.5, -7.42),
-    new THREE.Vector3(3, 8.6, -7.42),
-    new THREE.Vector3(8, 9.6, -7.42),
-    new THREE.Vector3(12, 8.8, -7.42)
-]);
-hamsterGroup.add(new THREE.Mesh(
-    new THREE.TubeGeometry(garlandCurve, 36, 0.12, 6, false),
-    new THREE.MeshLambertMaterial({ color: 0x286043 })
-));
-const garlandBulbColors = [0xff4c57, 0xffd351, 0x67d9ff, 0xfff5dc];
-for (let i = 0; i < 12; i++) {
-    const bulb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.12, 7, 6),
-        new THREE.MeshBasicMaterial({ color: garlandBulbColors[i % garlandBulbColors.length] })
+const tvFrameCenterY = 3.7 + tvConsoleLift;
+const tvFrameZ = tvConsoleZ - 0.15;
+addHamsterBox(6.7, 3.9, 0.18, tvConsoleX, tvFrameCenterY, tvFrameZ, tvFrameMaterial);
+addHamsterBox(6.24, 3.4, 0.04, tvConsoleX, tvFrameCenterY, tvConsoleZ - 0.03, tvOffScreenMaterial);
+const tvStandBottomY = 1.025 + tvConsoleLift;
+const tvStandTopY = tvFrameCenterY - 1.95;
+const tvStandColumnHeight = tvStandTopY - tvStandBottomY;
+addHamsterBox(3.2, 0.07, 1.5, tvConsoleX, 0.99 + tvConsoleLift, tvFrameZ, tvStandMaterial);
+for (const x of [tvConsoleX - 1.25, tvConsoleX + 1.25]) {
+    addHamsterBox(
+        0.32,
+        tvStandColumnHeight,
+        0.34,
+        x,
+        (tvStandTopY + tvStandBottomY) / 2,
+        tvFrameZ - 0.12,
+        tvStandMaterial
     );
-    bulb.position.copy(garlandCurve.getPoint(i / 11));
-    bulb.position.y -= 0.13;
-    hamsterGroup.add(bulb);
 }
 
 // Demo 3 room tree: build four cone tiers, a detailed star, and surface-following ornaments.
@@ -160,6 +873,11 @@ for (let point = 0; point < 5; point++) {
     roomTreeStarGroup.add(tipGem);
 }
 hamsterGroup.add(roomTreeStarGroup);
+const roomTreeOrnamentPalette = [
+    { color: 0xd93f4b, emissive: 0x30090c },
+    { color: 0xffd34d, emissive: 0x302000 },
+    { color: 0x5bc3df, emissive: 0x09212a }
+];
 for (let i = 0; i < 15; i++) {
     const angle = i * 2.4;
     const ornamentY = (1.05 + (i % 5) * 0.5) * roomTreeScale;
@@ -176,12 +894,13 @@ for (let i = 0; i < 15; i++) {
         );
     }
     const ornamentRadius = 0.13;
-    const radius = Math.max(0.03, surfaceRadius - ornamentRadius * 0.35);
+    const radius = Math.max(0.03, surfaceRadius + ornamentRadius * 0.4);
+    const ornamentStyle = roomTreeOrnamentPalette[i % roomTreeOrnamentPalette.length];
     const ornament = new THREE.Mesh(
         new THREE.SphereGeometry(ornamentRadius, 7, 6),
         new THREE.MeshLambertMaterial({
-            color: [0xd93f4b, 0xffd34d, 0x5bc3df][i % 3],
-            emissive: [0x30090c, 0x302000, 0x09212a][i % 3]
+            color: ornamentStyle.color,
+            emissive: ornamentStyle.emissive
         })
     );
     ornament.position.set(
@@ -190,6 +909,9 @@ for (let i = 0; i < 15; i++) {
         roomTreeZ + Math.sin(angle) * radius
     );
     hamsterGroup.add(ornament);
+    const ornamentLight = new THREE.PointLight(ornamentStyle.color, 1.8, 3.2, 2);
+    ornamentLight.position.copy(ornament.position);
+    hamsterGroup.add(ornamentLight);
 }
 // Demo 3 presents: reject placements that overlap room obstacles or other gifts.
 const roomPresentCount = 182;
@@ -223,8 +945,9 @@ const roomPresentBows = new THREE.InstancedMesh(
 const roomPresentRandom = seededRandom(27519);
 const roomPresentFootprints = [];
 const roomPresentObstacles = [
-    { x: 0, z: 0.8, halfWidth: 2.95, halfDepth: 1.75 },
-    { x: tvConsoleX, z: -7.15, halfWidth: 2.2, halfDepth: 0.65 },
+    { x: 0, z: 1.6, halfWidth: 2.95, halfDepth: 2.55 },
+    { x: tvConsoleX, z: tvConsoleZ, halfWidth: 4.2, halfDepth: 1.2 },
+    { x: deskTableX, z: deskTableZ, halfWidth: 1.05, halfDepth: 0.75 },
     { x: roomTreeX, z: roomTreeZ, halfWidth: 1.9, halfDepth: 1.9 }
 ];
 function overlapsRoomPresentObstacle(point, radius, obstacle) {
@@ -344,11 +1067,11 @@ const tableTopY = 1.65;
 const tableMaterial = new THREE.MeshLambertMaterial({ color: 0x633922 });
 const tableSideMaterial = new THREE.MeshLambertMaterial({ color: 0x54301e });
 const tableLegMaterial = tableMaterial;
-addHamsterBox(5.8, 0.35, 3.4, 0, tableTopY, 0.8, tableMaterial);
-addHamsterBox(5.85, 0.08, 3.45, 0, tableTopY + 0.2, 0.8, tableMaterial);
-addHamsterBox(4.35, 0.25, 0.32, 0, 1.36, 2.22, tableSideMaterial);
+addHamsterBox(5.8, 0.35, 5.0, 0, tableTopY, 1.6, tableMaterial);
+addHamsterBox(5.85, 0.08, 5.05, 0, tableTopY + 0.2, 1.6, tableMaterial);
+addHamsterBox(4.35, 0.25, 0.32, 0, 1.36, 3.82, tableSideMaterial);
 for (const x of [-2.35, 2.35]) {
-    for (const z of [-0.35, 1.95]) {
+    for (const z of [-0.35, 3.55]) {
         addHamsterBox(0.32, 1.55, 0.32, x, 0.82, z, tableLegMaterial);
     }
 }
@@ -735,10 +1458,6 @@ const hamsterTail = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), hamster
 hamsterTail.position.set(-0.68, 0.03, -0.12);
 hamsterTail.scale.set(1, 0.8, 0.8);
 hamsterBodyMotion.add(hamsterTail);
-const hamsterRoomLight = new THREE.PointLight(0xffc77d, 22, 32);
-hamsterRoomLight.position.set(-2, 7.5, 4);
-hamsterGroup.add(hamsterRoomLight);
-
 function updateHamsterRun(time, speed) {
     hamsterWheelSpin.rotation.z = -time * 2.4 * speed;
     hamsterBodyMotion.position.y = hamsterWheelCenterY - 0.8 + Math.abs(Math.sin(time * 12)) * 0.035;
@@ -757,6 +1476,8 @@ return {
     scheduleBlink: scheduleHamsterBlink,
     updateBlink: updateHamsterBlink,
     updateSweat: updateHamsterSweat,
-    updateRun: updateHamsterRun
+    updateRun: updateHamsterRun,
+    setSnowflakeCount: setOutsideSnowflakeCount,
+    updateSnowfall: updateHamsterSnowfall
 };
 }

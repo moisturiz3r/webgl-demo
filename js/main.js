@@ -4,10 +4,13 @@ import { createHamsterScene } from './scenes/hamster-room.js';
 import { createRoadWorld } from './shared/road-world.js';
 import { createSummerRoad } from './scenes/summer-road.js';
 import { createChristmasRoad } from './scenes/christmas-road.js';
+import { loadDefaultSettings } from './shared/default-settings.js';
+import { createDetailInstanceCountSetter } from './shared/instance-detail.js';
 import { initializeTranslations } from './shared/translations.js';
 
 try {
-const { translate } = await initializeTranslations();
+const defaultSettings = await loadDefaultSettings();
+const { translate } = await initializeTranslations(defaultSettings.language);
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080510);
@@ -18,6 +21,18 @@ const camera = new THREE.PerspectiveCamera(
     0.1,
     250
 );
+const supportedCameraFovs = new Set(['30', '45', '60', '90']);
+let selectedCameraFov = 45;
+function setCameraFov(value) {
+    const fovValue = String(value);
+    if (!supportedCameraFovs.has(fovValue)) {
+        throw new RangeError(`Unsupported camera FOV: ${value}`);
+    }
+    const nextFov = Number(fovValue);
+    selectedCameraFov = nextFov;
+    camera.fov = nextFov;
+    camera.updateProjectionMatrix();
+}
 camera.position.set(0, 1.2, 9);
 const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -88,7 +103,7 @@ const {
     roadCameraDefaultPoseAt,
     constrainCameraToRoad,
     keepRoadCameraAboveGround,
-    roadCameraDefaultPolarAngle,
+    roadCameraMinPolarAngle,
     roadStreamMeshes,
     fogMaterials,
     sceneBackgroundColors,
@@ -96,7 +111,10 @@ const {
 } = roadWorld;
 let fogEnabled = true;
 const applyFogEnabledState = () => roadWorld.applyFogEnabledState(currentScene, fogEnabled);
-const updateRoadStream = () => roadWorld.updateRoadStream(sceneSpeedMultiplier);
+const updateRoadStream = () => roadWorld.updateRoadStream(
+    sceneSpeedMultiplier,
+    selectedCameraFov
+);
 
 const summerScene = createSummerRoad(THREE, roadWorld);
 const {
@@ -119,6 +137,7 @@ const {
     christmasSkyStars,
     christmasSkyGlows,
     christmasSnowGeometry,
+    snowDriftGeometry,
     updateChristmasSnowfall,
     setSnowflakeCount,
     snowmanMeshes,
@@ -151,8 +170,17 @@ const {
     scheduleBlink: scheduleHamsterBlink,
     updateBlink: updateHamsterBlink,
     updateSweat: updateHamsterSweat,
-    updateRun: updateHamsterRun
-} = createHamsterScene(THREE, scene, christmasStarGeometry, roadWorld.seededRandom);
+    updateRun: updateHamsterRun,
+    setSnowflakeCount: setHamsterSnowflakeCount,
+    updateSnowfall: updateHamsterSnowfall
+} = createHamsterScene(
+    THREE,
+    scene,
+    christmasStarGeometry,
+    roadWorld.seededRandom,
+    summerScene,
+    snowDriftGeometry
+);
 
 // Scene switching
 let currentScene = 'road';
@@ -171,7 +199,7 @@ const legacyScenesByPath = new Map([
     ['/d02', 'christmas'],
     ['/d03', 'hamster']
 ]);
-function sceneFromLocation(location) {
+function sceneFromLocation(location, defaultDemo) {
     const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
     const appPath = appBasePath && (
         normalizedPath === appBasePath || normalizedPath.startsWith(`${appBasePath}/`)
@@ -181,7 +209,7 @@ function sceneFromLocation(location) {
     const legacyScene = legacyScenesByPath.get(appPath);
     if (legacyScene !== undefined) return legacyScene;
     const demoId = new URLSearchParams(location.search).get('demo');
-    return scenesByDemoId.get(demoId) ?? 'road';
+    return scenesByDemoId.get(demoId) ?? scenesByDemoId.get(defaultDemo) ?? 'road';
 }
 function sceneUrl(name) {
     const params = new URLSearchParams([['demo', sceneDemoIds[name]]]);
@@ -197,7 +225,7 @@ const sceneDescriptionKeys = {
 };
 function configureHamsterCamera() {
     const portrait = window.innerWidth / window.innerHeight < 1;
-    camera.fov = portrait ? 58 : 42;
+    camera.fov = selectedCameraFov;
     camera.updateProjectionMatrix();
     camera.position.set(0, portrait ? 7.2 : 5.2, portrait ? 15.5 : 10.5);
     controls.target.set(0, 2.8, 0);
@@ -229,23 +257,26 @@ function setScene(name, updateUrl = true, replaceUrl = false) {
     scene.background = fogColor;
     applyFogEnabledState();
     const isHamster = name === 'hamster';
+    ambientLight.intensity = isHamster ? 0.1 : 0.72;
+    sunLight.visible = !isHamster;
+    sunLight.castShadow = !isHamster && renderer.shadowMap.enabled;
     controls.enabled = true;
     controls.enableZoom = false;
     purpleLight.visible = !isHamster;
     goldLight.visible = !isHamster;
     blueLight.visible = !isHamster;
     if (isHamster) {
-        controls.minPolarAngle = THREE.MathUtils.degToRad(45);
+        controls.minPolarAngle = roadCameraMinPolarAngle;
         controls.maxPolarAngle = Math.PI / 2 + THREE.MathUtils.degToRad(4);
         configureHamsterCamera();
         if (sceneSpeedMultiplier === 1 || sceneSpeedMultiplier === 2) scheduleHamsterBlink(true);
         positionSunLight(controls.target, 8, 3, 3);
     } else {
-        camera.fov = 45;
+        camera.fov = selectedCameraFov;
         camera.updateProjectionMatrix();
         roadWorld.roadCameraZ = 60;
         updateRoadStream();
-        controls.minPolarAngle = roadCameraDefaultPolarAngle;
+        controls.minPolarAngle = roadCameraMinPolarAngle;
         const cameraPose = roadCameraPoseAt(roadWorld.roadCameraZ);
         constrainCameraToRoad(
             cameraPose.cameraPosition,
@@ -282,6 +313,7 @@ document.querySelectorAll('[data-scene]').forEach(button => { button.addEventLis
 });
 window.addEventListener('popstate', () => {
     applyGraphicsSettingsFromUrl();
+    setTargetFps(fpsTargetSelect.value);
     setScene(sceneFromLocation(window.location), false);
 });
 const menuToggle = document.getElementById('menu-toggle');
@@ -309,7 +341,9 @@ scene.traverse(object => {
         material && !material.transparent && material.opacity > 0
     ));
 });
-clouds.castShadow = false;
+clouds.forEach(cloud => {
+    cloud.castShadow = false;
+});
 christmasStars.castShadow = false;
 christmasStars.receiveShadow = false;
 christmasStarCores.castShadow = false;
@@ -336,10 +370,10 @@ function setLightingQuality(quality) {
     const settings = lightingQualitySettings.get(quality);
     if (settings === undefined) throw new RangeError(`Unknown lighting quality: ${quality}`);
     renderer.shadowMap.enabled = settings.shadowsEnabled;
-    sunLight.visible = true;
-    sunLight.castShadow = settings.shadowsEnabled;
+    sunLight.visible = currentScene !== 'hamster';
+    sunLight.castShadow = settings.shadowsEnabled && currentScene !== 'hamster';
     sunLight.intensity = 2.5;
-    ambientLight.intensity = 0.72;
+    ambientLight.intensity = currentScene === 'hamster' ? 0.1 : 0.72;
     if (sunLight.shadow.map !== null) {
         sunLight.shadow.map.dispose();
         sunLight.shadow.map = null;
@@ -366,13 +400,13 @@ sceneSpeedSelect.addEventListener('change', () => {
 });
 setSceneSpeed(sceneSpeedSelect.value);
 const graphicsDetailLevels = new Map([
-    ['low', { summerTrees: 650, bushes: 120, flowers: 360, clouds: 30, christmasTrees: 450, presents: 48, candyCanes: 18, snowmen: 8, stars: 90, snowflakes: 180, roomPresents: 12 }],
-    ['medium', { summerTrees: 700, bushes: 150, flowers: 480, clouds: 40, christmasTrees: 510, presents: 72, candyCanes: 18, snowmen: 12, stars: 200, snowflakes: 600, roomPresents: 20 }],
-    ['high', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 60, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 24, stars: 420, snowflakes: 1400, roomPresents: 126 }],
-    ['insane', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 60, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 60, stars: 900, snowflakes: 2400, roomPresents: 182 }]
+    ['low', { summerTrees: 650, bushes: 120, flowers: 360, clouds: 90, christmasTrees: 450, presents: 48, candyCanes: 18, snowmen: 8, stars: 90, snowflakes: 180, roomPresents: 12 }],
+    ['medium', { summerTrees: 700, bushes: 150, flowers: 480, clouds: 120, christmasTrees: 510, presents: 72, candyCanes: 18, snowmen: 12, stars: 200, snowflakes: 600, roomPresents: 20 }],
+    ['high', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 180, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 24, stars: 420, snowflakes: 1400, roomPresents: 126 }],
+    ['insane', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 180, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 60, stars: 900, snowflakes: 2400, roomPresents: 182 }]
 ]);
 const graphicsDetailMeshes = [
-    trunks, crowns, leafClusters, bushes, flowerStems, flowerCenters, clouds,
+    trunks, crowns, leafClusters, bushes, flowerStems, flowerCenters, ...clouds,
     ...flowerHeads, christmasTrunks, christmasCrowns, christmasStars, christmasStarCores, ornaments,
     presentBoxes, presentLids, presentRibbonX, presentRibbonZ, presentBows,
     candyPoles, candyStripes, candyHooks, snowmanMeshes.snowmen,
@@ -382,14 +416,7 @@ const graphicsDetailMeshes = [
     roomPresentRibbonX, roomPresentRibbonZ, roomPresentBows
 ];
 graphicsDetailMeshes.forEach(mesh => mesh.computeBoundingSphere());
-function setDetailInstanceCount(mesh, sourceCount) {
-    const copiedSourceIndices = mesh.userData.aheadCopySourceIndices ?? [];
-    const visibleCopies = copiedSourceIndices.reduce(
-        (count, index) => count + Number(index < sourceCount),
-        0
-    );
-    mesh.count = sourceCount + visibleCopies;
-}
+const setDetailInstanceCount = createDetailInstanceCountSetter(graphicsDetailMeshes);
 function setGraphicsDetail(level) {
     const settings = graphicsDetailLevels.get(level);
     if (settings === undefined) throw new RangeError(`Unknown graphics detail level: ${level}`);
@@ -399,7 +426,13 @@ function setGraphicsDetail(level) {
     setDetailInstanceCount(bushes, settings.bushes * bushLobesPerBush);
     setDetailInstanceCount(flowerStems, settings.flowers);
     setDetailInstanceCount(flowerCenters, settings.flowers);
-    setDetailInstanceCount(clouds, settings.clouds);
+    clouds.forEach((cloud, shape) => {
+        const cloudCount = Math.max(
+            0,
+            Math.ceil((settings.clouds - shape) / clouds.length)
+        );
+        setDetailInstanceCount(cloud, cloudCount);
+    });
     const flowerPairs = Math.floor(settings.flowers / 2);
     const basePairsPerType = Math.floor(flowerPairs / flowerTypeCount);
     const extraPairTypes = flowerPairs % flowerTypeCount;
@@ -424,6 +457,7 @@ function setGraphicsDetail(level) {
     setDetailInstanceCount(christmasSkyStars, settings.stars);
     setDetailInstanceCount(christmasSkyGlows, settings.stars);
     setSnowflakeCount(settings.snowflakes);
+    setHamsterSnowflakeCount(settings.snowflakes);
     [roomPresentBoxes, roomPresentLids, roomPresentRibbonX, roomPresentRibbonZ, roomPresentBows]
         .forEach(mesh => setDetailInstanceCount(mesh, settings.roomPresents));
     [
@@ -438,11 +472,16 @@ function setGraphicsDetail(level) {
     setFogMode(level === 'low' ? 'off' : 'on');
 }
 const graphicsDetailSelect = document.getElementById('graphics-detail');
+const cameraFovSelect = document.getElementById('camera-fov');
+const fpsTargetSelect = document.getElementById('fps-target');
+const supportedFpsTargets = new Set(['15', '30', '60']);
 function updateGraphicsSettingsUrl() {
     const params = new URLSearchParams(window.location.search);
     params.set('lighting', lightingQualitySelect.value);
     params.set('detail', graphicsDetailSelect.value);
     params.set('speed', `${sceneSpeedSelect.value}x`);
+    params.set('fov', cameraFovSelect.value);
+    params.set('fps', fpsTargetSelect.value);
     window.history.replaceState(
         window.history.state,
         '',
@@ -454,12 +493,27 @@ function applyGraphicsSettingsFromUrl() {
     const lighting = params.get('lighting');
     const detail = params.get('detail');
     const speed = params.get('speed')?.replace(/x$/, '') ?? '1';
-    lightingQualitySelect.value = lightingQualitySettings.has(lighting) ? lighting : 'high';
-    graphicsDetailSelect.value = graphicsDetailLevels.has(detail) ? detail : 'high';
-    sceneSpeedSelect.value = sceneSpeedMultipliers.has(speed) ? speed : '1';
+    const fov = params.get('fov');
+    const fps = params.get('fps');
+    lightingQualitySelect.value = lightingQualitySettings.has(lighting)
+        ? lighting
+        : defaultSettings.lighting;
+    graphicsDetailSelect.value = graphicsDetailLevels.has(detail)
+        ? detail
+        : defaultSettings.detail;
+    sceneSpeedSelect.value = sceneSpeedMultipliers.has(speed)
+        ? speed
+        : defaultSettings.speed;
+    cameraFovSelect.value = supportedCameraFovs.has(fov)
+        ? fov
+        : defaultSettings.fov;
+    fpsTargetSelect.value = supportedFpsTargets.has(fps)
+        ? fps
+        : defaultSettings.fps;
     setLightingQuality(lightingQualitySelect.value);
     setGraphicsDetail(graphicsDetailSelect.value);
     setSceneSpeed(sceneSpeedSelect.value);
+    setCameraFov(cameraFovSelect.value);
     updateGraphicsSettingsUrl();
 }
 lightingQualitySelect.addEventListener('change', () => {
@@ -468,6 +522,10 @@ lightingQualitySelect.addEventListener('change', () => {
 });
 graphicsDetailSelect.addEventListener('change', () => {
     setGraphicsDetail(graphicsDetailSelect.value);
+    updateGraphicsSettingsUrl();
+});
+cameraFovSelect.addEventListener('change', () => {
+    setCameraFov(cameraFovSelect.value);
     updateGraphicsSettingsUrl();
 });
 applyGraphicsSettingsFromUrl();
@@ -502,7 +560,6 @@ let lastFrameTime = 0;
 let fpsMeasureStart = performance.now();
 let fpsFrameCount = 0;
 let hasRenderedInitialFrame = false;
-const fpsTargetSelect = document.getElementById('fps-target');
 function setTargetFps(value) {
     const nextTarget = Number(value);
     if (![15, 30, 60, 120].includes(nextTarget)) {
@@ -515,7 +572,11 @@ function setTargetFps(value) {
     fpsFrameCount = 0;
     fpsCounter.textContent = translate('fps.initial', { target: targetFps });
 }
-fpsTargetSelect.addEventListener('change', () => setTargetFps(fpsTargetSelect.value));
+fpsTargetSelect.addEventListener('change', () => {
+    setTargetFps(fpsTargetSelect.value);
+    updateGraphicsSettingsUrl();
+});
+setTargetFps(fpsTargetSelect.value);
 fpsCounter.textContent = translate('fps.initial', { target: targetFps });
 window.addEventListener('translationchange', () => {
     document.getElementById('scene-description').textContent =
@@ -607,19 +668,20 @@ function animate(timestamp) {
     controls.update();
     keepRoadCameraAboveGround();
     if (currentScene === 'christmas') updateChristmasSnowfall(delta, t);
+    if (currentScene === 'hamster') updateHamsterSnowfall(delta, t);
     renderAndMeasure(timestamp);
 }
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     if (currentScene === 'hamster') configureHamsterCamera();
     else {
-        camera.fov = 45;
+        camera.fov = selectedCameraFov;
         camera.updateProjectionMatrix();
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
-setScene(sceneFromLocation(window.location), true, true);
+setScene(sceneFromLocation(window.location, defaultSettings.demo), true, true);
 requestAnimationFrame(animate);
 } catch (error) {
     console.error(error); document.getElementById('loading').classList.add('hidden'); 

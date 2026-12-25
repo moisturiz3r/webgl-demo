@@ -1,11 +1,13 @@
 // Generate Demo 1's forest, roadside plants, flowers, fence, and clouds.
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createSpruceFoliageGenerator } from '../shared/spruce-foliage.js';
 
 export function createSummerRoad(THREE, road) {
     const {
         roadGroup, seededRandom, randomRoadZ, roadPointAt, roadLoopDelta,
         forestTreePosition, aheadScenerySourceZ, createRoadsideFence,
-        addRoadsideFog, addAheadSceneryCopies, fogToneByScene, sceneBackgroundColors
+        addRoadsideFog, addAheadSceneryCopies, createRoadsideSmileSigns,
+        fogToneByScene, sceneBackgroundColors
     } = road;
 const random = seededRandom(2026);
 const sceneryTreeCount = 2280;
@@ -282,24 +284,27 @@ const flowerCenters = new THREE.InstancedMesh(
 const flowerPlacementRandom = seededRandom(5150);
 const summerFlowerFootprints = [];
 // Place varied flowers between roadside features while avoiding footprint overlaps.
+let pairPreferredZ = 0;
+let pairScale = 1;
+let pairLateralOffset = 0;
 for (let i = 0; i < flowerCount; i++) {
+    const flowerPairIndex = Math.floor(i / 2);
     const sideIndex = i % 2;
     const side = sideIndex === 0 ? -1 : 1;
-    const betweenTrees = i % 10 !== 0;
-    const preferredZ = randomRoadZ(detailRandom);
-    const scale = 0.9 + detailRandom() * 0.8;
+    const betweenTrees = flowerPairIndex % 5 !== 0;
+    if (sideIndex === 0) {
+        pairPreferredZ = randomRoadZ(flowerPlacementRandom);
+        pairScale = 0.9 + flowerPlacementRandom() * 0.8;
+        pairLateralOffset = betweenTrees
+            ? 8.5 + flowerPlacementRandom() * 16
+            : 7.4 + flowerPlacementRandom() * 0.8;
+    }
+    const scale = pairScale;
     const flowerRadius = 0.22 * scale;
     let point = null;
     for (let attempt = 0; attempt < 128 && point === null; attempt++) {
-        const z = attempt === 0 ? preferredZ : randomRoadZ(flowerPlacementRandom);
-        const lateralOffset = betweenTrees
-            ? (side > 0
-                ? 8.5 + flowerPlacementRandom() * 16
-                : 12 + flowerPlacementRandom() * 18)
-            : (side > 0
-                ? 7.4 + flowerPlacementRandom() * 0.8
-                : 7.15 + flowerPlacementRandom() * 0.55);
-        const candidate = roadPointAt(z, side * lateralOffset);
+        const z = attempt === 0 ? pairPreferredZ : randomRoadZ(flowerPlacementRandom);
+        const candidate = roadPointAt(z, side * pairLateralOffset);
         if (
             overlapsSummerFootprints(candidate, flowerRadius, summerTreeFootprints)
             || overlapsSummerFootprints(candidate, flowerRadius, summerBushFootprints)
@@ -309,7 +314,6 @@ for (let i = 0; i < flowerCount; i++) {
     }
     if (point === null) throw new Error('Unable to place a roadside flower without overlap');
     addSummerFootprint(summerFlowerFootprints, point, flowerRadius);
-    const flowerPairIndex = Math.floor(i / 2);
     const flowerType = flowerPairIndex % flowerTypeCount;
     const flowerIndex = Math.floor(flowerPairIndex / flowerTypeCount) * 2 + sideIndex;
     detailMatrix.compose(
@@ -376,33 +380,78 @@ roadGroup.add(...createRoadsideFence(
     new THREE.MeshLambertMaterial({ color: 0x8f6b4b })
 ));
 
-const cloudGeometry = new THREE.SphereGeometry(2.2, 8, 5);
 const cloudMaterial = new THREE.MeshLambertMaterial({ color: 0xf5f7f2 });
-const mediumCloudCount = 40;
-const cloudCount = 60;
-const clouds = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, cloudCount);
+const mediumCloudCount = 120;
+const cloudCount = 180;
+const cloudShapes = [
+    [
+        [-1.1, 0, 0, 0.8, 0.72, 0.85],
+        [0, 0.18, 0, 1.15, 1, 1],
+        [1.05, -0.02, 0.05, 0.82, 0.75, 0.9]
+    ],
+    [
+        [-1.35, -0.08, 0, 0.72, 0.68, 0.8],
+        [-0.48, 0.25, 0, 0.92, 1.05, 0.92],
+        [0.55, 0, 0.02, 1.08, 0.78, 1],
+        [1.42, -0.1, 0, 0.65, 0.62, 0.76]
+    ],
+    [
+        [-0.82, 0, 0, 0.83, 0.82, 0.85],
+        [0, 0.46, 0, 0.9, 1.18, 0.9],
+        [0.82, 0.04, 0.04, 0.8, 0.8, 0.84],
+        [0.02, -0.12, 0.72, 0.7, 0.64, 0.74]
+    ]
+];
+function createCloudGeometry(puffs) {
+    const puffGeometries = puffs.map(([x, y, z, scaleX, scaleY, scaleZ]) => {
+        const geometry = new THREE.SphereGeometry(1, 8, 5);
+        geometry.scale(scaleX, scaleY, scaleZ);
+        geometry.translate(x, y, z);
+        return geometry;
+    });
+    const geometry = mergeGeometries(puffGeometries);
+    puffGeometries.forEach(puffGeometry => puffGeometry.dispose());
+    if (geometry === null) throw new Error('Unable to build a cloud shape');
+    return geometry;
+}
+const clouds = cloudShapes.map(shape => new THREE.InstancedMesh(
+    createCloudGeometry(shape),
+    cloudMaterial,
+    Math.ceil(cloudCount / cloudShapes.length)
+));
 const extraCloudRandom = seededRandom(6621);
+const cloudUp = new THREE.Vector3(0, 1, 0);
 // Place clouds with one continuous lateral distribution across the road.
 function generateCloud(index, random) {
     const z = randomRoadZ(random);
     const lateralOffset = (random() - 0.6) * 300;
     const cloudPoint = roadPointAt(z, lateralOffset);
-    const y = cloudPoint.y + 18 + random() * 10;
-    const scale = 0.7 + random() * 1.5;
+    const y = cloudPoint.y + 26 + random() * 12;
+    const scale = 0.6 + random() * 2.52;
+    const cloudShape = index % clouds.length;
+    const cloudIndex = Math.floor(index / clouds.length);
+    detailQuaternion.setFromAxisAngle(cloudUp, random() * Math.PI * 2);
     detailMatrix.compose(
         new THREE.Vector3(cloudPoint.x, y, cloudPoint.z),
         detailQuaternion,
-        new THREE.Vector3(scale * 1.8, scale * 0.7, scale)
+        new THREE.Vector3(
+            scale * (1.35 + random() * 1.1),
+            scale * (0.55 + random() * 0.8),
+            scale * (0.75 + random() * 1.05)
+        )
     );
-    clouds.setMatrixAt(index, detailMatrix);
+    clouds[cloudShape].setMatrixAt(cloudIndex, detailMatrix);
 }
 for (let i = 0; i < cloudCount; i++) {
     generateCloud(i, i < mediumCloudCount ? detailRandom : extraCloudRandom);
 }
-clouds.instanceMatrix.needsUpdate = true;
-roadGroup.add(clouds);
+clouds.forEach(cloud => {
+    cloud.instanceMatrix.needsUpdate = true;
+    roadGroup.add(cloud);
+});
 // Complete Demo 1's outdoor scene with side fog and ahead-loop copies.
 addRoadsideFog(roadGroup, 4021, fogToneByScene.road, sceneBackgroundColors.road);
+roadGroup.add(...createRoadsideSmileSigns());
 addAheadSceneryCopies(roadGroup);
 
 return {
@@ -411,6 +460,8 @@ return {
     leafClusters,
     bushes,
     bushLobesPerBush,
+    bushLobeOffsets,
+    bushLobeFactors,
     flowerStems,
     flowerCenters,
     flowerHeads,

@@ -72,22 +72,16 @@ button:hover, button.active { border-color: var(--gold); color: var(--gold); bac
     bottom: calc(clamp(80px, 10vh, 104px) + 60px); z-index: 2; pointer-events: auto;
 }
 .language-toggle { display: grid; place-items: center; width: 48px; height: 48px; padding: 0;
-    border: 2px solid #0065bd; background: #fff; color: #0065bd; font-weight: 700;
+    border: 2px solid var(--language-button-outline-color);
+    background: var(--language-button-color);
+    color: var(--language-button-text-color); font-weight: 700;
 }
-.language-toggle[data-language="en"] {
-    border-color: #c8102e;
-    background-color: #012169;
-    background-image:
-        linear-gradient(33deg, transparent 42%, #fff 42% 48%, #c8102e 48% 52%, #fff 52% 58%, transparent 58%),
-        linear-gradient(-33deg, transparent 42%, #fff 42% 48%, #c8102e 48% 52%, #fff 52% 58%, transparent 58%),
-        linear-gradient(90deg, transparent 33%, #fff 33% 44%, #c8102e 44% 56%, #fff 56% 67%, transparent 67%),
-        linear-gradient(0deg, #012169 0 34%, #fff 34% 45%, #c8102e 45% 55%, #fff 55% 66%, #012169 66% 100%);
+.language-toggle:hover {
+    border-color: var(--language-button-outline-color);
+    background: var(--language-button-color);
+    color: var(--language-button-text-color);
 }
-.language-toggle-label { padding: 2px 3px; border-radius: 2px; background: rgba(255,255,255,.94);
-    color: #0065bd; font: 700 14px 'Space Mono', monospace; letter-spacing: 0;
-}
-.language-toggle[data-language="en"] .language-toggle-label { background: rgba(1,33,105,.92);
-    color: #fff; text-shadow: 0 1px 2px #012169;
+.language-toggle-label { padding: 2px 3px; font: 700 14px 'Space Mono', monospace; letter-spacing: 0;
 }
 .language-menu { position: absolute; right: 0; bottom: calc(100% + 10px); display: grid; gap: 4px;
     width: max-content; min-width: 144px; max-width: min(240px, calc(100vw - 40px));
@@ -142,9 +136,9 @@ button:hover, button.active { border-color: var(--gold); color: var(--gold); bac
 }
 .setting-copy small { color: #a99dbb; font-size: 12px;
 }
-.fps-target-setting, .speed-setting, .lighting-quality-setting, .graphics-detail-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+.fps-target-setting, .speed-setting, .camera-fov-setting, .lighting-quality-setting, .graphics-detail-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.fps-target-label, .speed-label, .lighting-quality-label, .graphics-detail-label { flex: 1; min-width: 0;
+.fps-target-label, .speed-label, .camera-fov-label, .lighting-quality-label, .graphics-detail-label { flex: 1; min-width: 0;
     color: var(--gold); font: 11px 'Space Mono', monospace; letter-spacing: 1.5px;
     text-align: center; line-height: 1.35; overflow-wrap: anywhere;
 }

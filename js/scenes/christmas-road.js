@@ -4,7 +4,8 @@ export function createChristmasRoad(THREE, scene, road, summer) {
         seededRandom, randomRoadZ, roadPointAt, roadCenterAt, roadStartZ, roadEndZ,
         roadLoopDelta, forestTreePosition, aheadScenerySourceZ, hillTerrainGeometry,
         roadMarkingColor, fogToneByScene, sceneBackgroundColors, addRoadsideFog,
-        addAheadSceneryCopies, addRoadStreamSet, createRoadsideFence
+        addAheadSceneryCopies, addRoadStreamSet, createRoadsideFence,
+        createRoadsideSmileSigns
     } = road;
     const {
         trunkGeometry, crownGeometry, crownTierHeights, spruceTierQuaternion,
@@ -320,8 +321,18 @@ addRoadStreamSet(
     christmasGroup,
     new THREE.MeshLambertMaterial({ color: 0x34394d, side: THREE.DoubleSide }),
     new THREE.MeshLambertMaterial({ color: 0xf3e7d0, side: THREE.DoubleSide }),
-    new THREE.MeshBasicMaterial({ color: roadMarkingColor }),
-    new THREE.MeshBasicMaterial({ color: roadMarkingColor })
+    new THREE.MeshBasicMaterial({
+        color: roadMarkingColor,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+    }),
+    new THREE.MeshBasicMaterial({
+        color: roadMarkingColor,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+    })
 );
 
 // Demo 2 forest: place shared spruce tiers, then add a top star and surface-following ornaments.
@@ -640,8 +651,9 @@ const candyRotation = new THREE.Quaternion();
 const candyHookOffset = new THREE.Vector3();
 let candyStripeIndex = 0;
 for (let i = 0; i < candyCount; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const z = roadStartZ + i * ((roadEndZ - roadStartZ) / candyCount);
+    const positionIndex = (i * 37) % candyCount;
+    const side = positionIndex % 2 === 0 ? -1 : 1;
+    const z = roadStartZ + positionIndex * ((roadEndZ - roadStartZ) / candyCount);
     const point = roadPointAt(z, side * 8.3);
     candyRotation.setFromAxisAngle(candyUp, candyRandom() * Math.PI * 2);
     detailMatrix.compose(
@@ -684,6 +696,7 @@ addRoadsideFog(
     fogToneByScene.christmas,
     sceneBackgroundColors.christmas
 );
+christmasGroup.add(...createRoadsideSmileSigns());
 addAheadSceneryCopies(christmasGroup);
 
 return {
@@ -692,6 +705,7 @@ return {
     christmasSkyStars,
     christmasSkyGlows,
     christmasSnowGeometry,
+    snowDriftGeometry,
     updateChristmasSnowfall,
     setSnowflakeCount,
     snowmanMeshes,

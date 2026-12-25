@@ -26,7 +26,8 @@
   bash scripts/javascript_module_test.sh
   ```
 
+- Keep `README.md` and `INSTRUCTIONS_FOR_AI.md` current with material user-facing features and contributor workflow changes. Update them alongside relevant implementation changes; do not wait for a separate documentation request.
 - Update `GENERATION_MODULES.md` when generation modules are added, removed, substantially changed, or used by different demos.
 - When adding generation logic, put reusable systems in `js/shared/` and scene-specific systems in `js/scenes/`. Document each module and its demo usage both beside the code and in `GENERATION_MODULES.md`.
 - Do not perform browser-based visual checks unless the user asks; the user prefers to inspect the visuals directly.
-- If a future code change may make `README.md` outdated, ask the user before changing it. Update it only after they give permission.
+- `scripts/copilot_history.md` supplies the commit subject for `scripts/sync_and_push.sh`. Keep its first nonblank line concise and at most 72 characters; the script clears the file only after a successful push. The sync script commits and pushes to `origin main`, so do not run it unless explicitly requested.

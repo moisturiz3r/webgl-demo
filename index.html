@@ -58,7 +58,6 @@
                     aria-expanded="false"
                     data-i18n-aria-label="settings.language"
                     aria-label="LANGUAGE"
-                    data-language="en"
                 >
                     <span class="language-toggle-label">ENG</span>
                 </button>
@@ -130,6 +129,19 @@
                         <option value="1" selected data-i18n="option.speed.1">1x</option>
                         <option value="2" data-i18n="option.speed.2">2x</option>
                         <option value="4" data-i18n="option.speed.4">4x</option>
+                    </select>
+                </div>
+            </fieldset>
+            <fieldset class="settings-fieldset">
+                <div class="camera-fov-setting">
+                    <label class="camera-fov-label" for="camera-fov" data-i18n="settings.fov">
+                        FIELD OF VIEW
+                    </label>
+                    <select id="camera-fov" class="fps-target-select">
+                        <option value="30" data-i18n="option.fov.30">30°</option>
+                        <option value="45" selected data-i18n="option.fov.45">45°</option>
+                        <option value="60" data-i18n="option.fov.60">60°</option>
+                        <option value="90" data-i18n="option.fov.90">90°</option>
                     </select>
                 </div>
             </fieldset>

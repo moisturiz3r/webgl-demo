@@ -1,5 +1,11 @@
 {
   "locale": "fi",
+  "languageButton": {
+    "text": "FIN",
+    "textColor": "#0065bd",
+    "outlineColor": "#0065bd",
+    "buttonColor": "#ffffff"
+  },
   "strings": {
     "app.title": "ISG LABS | WebGL-demo",
     "loading.message": "ISG LABSIA ALUSTETAAN...",
@@ -18,6 +24,7 @@
     "settings.language": "KIELI",
     "settings.languageLoadError": "Käännöstä ei voitu ladata.",
     "settings.speed": "NOPEUS",
+    "settings.fov": "NÄKÖKENTTÄ",
     "settings.lightingQuality": "VALAISTUKSEN LAATU",
     "settings.graphicsDetail": "YKSITYISKOHDAT",
     "settings.fpsTarget": "FPS-TAVOITE",
@@ -28,6 +35,10 @@
     "option.speed.1": "1x",
     "option.speed.2": "2x",
     "option.speed.4": "4x",
+    "option.fov.30": "30°",
+    "option.fov.45": "45°",
+    "option.fov.60": "60°",
+    "option.fov.90": "90°",
     "option.fps.15": "15 FPS",
     "option.fps.30": "30 FPS",
     "option.fps.60": "60 FPS",

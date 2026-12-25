@@ -44,8 +44,6 @@ function validateManifest(manifest) {
             || !/^[a-z]{3}$/.test(language.urlCode)
             || typeof language.name !== 'string'
             || language.name.trim() === ''
-            || typeof language.shortName !== 'string'
-            || language.shortName.trim() === ''
             || typeof language.file !== 'string'
             || !/^[A-Za-z0-9_-]+\.lang$/.test(language.file)
             || codes.has(language.code)
@@ -85,11 +83,27 @@ function validateTranslation(translation, language, requiredKeys, referenceStrin
         translation === null
         || typeof translation !== 'object'
         || translation.locale !== language.code
+        || translation.languageButton === null
+        || typeof translation.languageButton !== 'object'
+        || Array.isArray(translation.languageButton)
         || translation.strings === null
         || typeof translation.strings !== 'object'
         || Array.isArray(translation.strings)
     ) {
         throw new TypeError(`Invalid translation file "${language.file}"`);
+    }
+    const { text, textColor, outlineColor, buttonColor } = translation.languageButton;
+    const validColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
+    if (
+        typeof text !== 'string'
+        || Array.from(text.trim()).length !== 3
+        || !validColor(textColor)
+        || !validColor(outlineColor)
+        || !validColor(buttonColor)
+    ) {
+        throw new TypeError(
+            `Translation "${language.file}" must define a 3-character languageButton text and 6-digit hex colors`
+        );
     }
     for (const [key, value] of Object.entries(translation.strings)) {
         if (typeof value !== 'string') {
@@ -147,7 +161,7 @@ function updateLanguageUrl(language) {
     );
 }
 
-export async function initializeTranslations() {
+export async function initializeTranslations(configuredLanguageCode) {
     const manifest = await fetchJson(languageManifestUrl);
     validateManifest(manifest);
 
@@ -180,11 +194,19 @@ export async function initializeTranslations() {
         language => language.urlCode === queryLanguageCode
             || language.code === queryLanguageCode
     );
+    const configuredLanguage = manifest.languages.find(
+        language => language.urlCode === configuredLanguageCode
+            || language.code === configuredLanguageCode
+    );
     if (queryLanguageCode !== null && queryLanguage === undefined) {
-        console.warn(`URL language "${queryLanguageCode}" is not registered; using the saved or default language.`);
+        console.warn(`URL language "${queryLanguageCode}" is not registered; using the saved, configured, or default language.`);
+    }
+    if (configuredLanguageCode !== undefined && configuredLanguage === undefined) {
+        console.warn(`Configured language "${configuredLanguageCode}" is not registered; using the saved or default language.`);
     }
     const selectedLanguage = queryLanguage
         ?? languagesByCode.get(savedCode)
+        ?? configuredLanguage
         ?? defaultLanguage;
     let activeLanguage = selectedLanguage;
     let activeTranslation = selectedLanguage.code === defaultLanguage.code
@@ -229,9 +251,13 @@ export async function initializeTranslations() {
     }
 
     function updateLanguageControl() {
-        languageToggle.dataset.language = activeLanguage.code;
+        const { text, textColor, outlineColor, buttonColor } =
+            activeTranslation.languageButton;
         languageToggle.querySelector('.language-toggle-label').textContent =
-            activeLanguage.shortName;
+            Array.from(text.trim()).slice(0, 3).join('');
+        languageToggle.style.setProperty('--language-button-text-color', textColor);
+        languageToggle.style.setProperty('--language-button-outline-color', outlineColor);
+        languageToggle.style.setProperty('--language-button-color', buttonColor);
         for (const option of languageMenu.querySelectorAll('[data-language-code]')) {
             option.setAttribute(
                 'aria-checked',
