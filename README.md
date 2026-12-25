@@ -1,6 +1,8 @@
 # ISG Labs WebGL Demo
 
-A browser-based 3D demo built with Three.js. `index.html` is the single page shell; styles and application code are organized in separate files under `styles.css` and `js/`.
+https://moisturiz3r.github.io/webgl-demo/
+
+100% AI slop browser-based 3D demo built with Three.js. `index.html` is the single page shell; styles and application code are organized in separate files under `styles.css` and `js/`.
 
 ## Demos
 
@@ -38,4 +40,3 @@ Run the JavaScript module syntax checks with:
 ```sh
 bash scripts/javascript_module_test.sh
 ```
-# webgl-demo
