@@ -1,80 +1,175 @@
-<!DOCTYPE html> <html lang="fi"> <head> <meta charset="UTF-8"> <meta name="viewport" content="width=device-width, 
-initial-scale=1"> <meta name="theme-color" content="#080510"> <title>ISG LABS | WebGL-demo</title> <link rel="stylesheet" href="./styles.css"> <script type="importmap"> { "imports": { "three": 
-        "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": 
-        "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080510">
+    <title>ISG LABS | WebGL Demo</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+        }
     }
-}
-</script> </head> <body> <div id="loading">ISG LABSIA ALUSTETAAN...</div> <div id="error"> <div> <h2>WebGL ei ole käytettävissä</h2> <p>Selain ei pystynyt käynnistämään 3D-kokemusta.</p>
-    </div> </div> <div id="canvas-container"></div> <div class="interface"> <header> <div class="logo"> <div 
-        class="logo-symbol">ISG</div> ISG LABS
-    </div> <div id="scene-description" class="header-right">KESÄTIE / KUKKIVAT NIITYT</div> </header> <div class="bottom-content"> <div class="scene-panel"> <div class="panel-label">VALITSE DEMO</div> <div 
-        class="scene-buttons">
-            <button class="active" data-scene="road">01 / Kesätie</button>
-            <button data-scene="christmas">02 / Joulutie</button>
-            <button data-scene="hamster">03 / Hamsteri</button>
-        </div> </div>
-        <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Avaa asetukset"
-            aria-controls="settings-overlay" aria-expanded="false">
-            <span class="menu-icon-line" aria-hidden="true"></span>
-            <span class="menu-icon-line" aria-hidden="true"></span>
-            <span class="menu-icon-line" aria-hidden="true"></span>
-        </button>
-    </div> <footer>
-        <div id="fps-counter" class="fps-counter">FPS:--/60</div>
-        <div>THREE.JS/WEBGL 2/ISG 2026</div>
-        <div>100% TEKOÄLYN VALMISTAMA</div>
+    </script>
+</head>
+<body>
+    <div id="loading" data-i18n="loading.message">STARTING ISG LABS...</div>
+    <div id="error">
+        <div>
+            <h2 data-i18n="error.title">WebGL is unavailable</h2>
+            <p data-i18n="error.message">Your browser could not start the 3D experience.</p>
+        </div>
+    </div>
+    <div id="canvas-container"></div>
+    <div class="interface">
+        <header>
+            <div class="logo">
+                <div class="logo-symbol">ISG</div>
+                ISG LABS
+            </div>
+            <div id="scene-description" class="header-right" data-i18n="scene.road">
+                SUMMER ROAD / BLOOMING MEADOWS
+            </div>
+        </header>
+        <div class="bottom-content">
+            <div class="scene-panel">
+                <div class="panel-label" data-i18n="scene.chooseDemo">CHOOSE A DEMO</div>
+                <div class="scene-buttons">
+                    <button class="active" data-scene="road" data-i18n="scene.button.road">
+                        01 / Summer Road
+                    </button>
+                    <button data-scene="christmas" data-i18n="scene.button.christmas">
+                        02 / Christmas Road
+                    </button>
+                    <button data-scene="hamster" data-i18n="scene.button.hamster">
+                        03 / Hamster
+                    </button>
+                </div>
+            </div>
+            <div id="language-control" class="language-control">
+                <button
+                    id="language-toggle"
+                    class="language-toggle"
+                    type="button"
+                    aria-controls="language-menu"
+                    aria-expanded="false"
+                    data-i18n-aria-label="settings.language"
+                    aria-label="LANGUAGE"
+                    data-language="en"
+                >
+                    <span class="language-toggle-label">ENG</span>
+                </button>
+                <div
+                    id="language-menu"
+                    class="language-menu"
+                    role="menu"
+                    data-i18n-aria-label="settings.language"
+                    aria-label="LANGUAGE"
+                    hidden
+                >
+                    <p
+                        id="language-status"
+                        class="language-status"
+                        role="status"
+                        aria-live="polite"
+                        hidden
+                    ></p>
+                </div>
+            </div>
+            <button
+                id="menu-toggle"
+                class="menu-toggle"
+                type="button"
+                aria-controls="settings-overlay"
+                aria-expanded="false"
+                data-i18n-aria-label="settings.open"
+                aria-label="Open settings"
+            >
+                <span class="menu-icon-line" aria-hidden="true"></span>
+                <span class="menu-icon-line" aria-hidden="true"></span>
+                <span class="menu-icon-line" aria-hidden="true"></span>
+            </button>
+        </div>
+        <footer>
+            <div id="fps-counter" class="fps-counter">FPS:--/60</div>
+            <div data-i18n="footer.engine">THREE.JS/WEBGL 2/ISG 2026</div>
+            <div data-i18n="footer.credit">100% AI-GENERATED</div>
         </footer>
         <div class="pan-hint" aria-hidden="true">
             <svg viewBox="0 0 32 32" focusable="false">
                 <path fill="currentColor" d="M16 2 11 7h3v6h4V7h3zM16 30l5-5h-3v-6h-4v6h-3zM2 16l5 5v-3h6v-4H7v-3zM30 16l-5-5v3h-6v4h6v3zM13 13h6v6h-6z"/>
             </svg>
         </div>
-</div>
-<div id="settings-overlay" class="settings-overlay" aria-hidden="true" hidden>
-    <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <div class="settings-header">
-            <h2 id="settings-title" class="settings-title">ASETUKSET</h2>
-            <button id="settings-close" class="settings-close" type="button" aria-label="Sulje asetukset">X</button>
-        </div>
-        <fieldset class="settings-fieldset">
-            <div class="speed-setting">
-                <label class="speed-label" for="scene-speed">NOPEUS</label>
-                <select id="scene-speed" class="fps-target-select">
-                    <option value="1" selected>1x</option>
-                    <option value="2">2x</option>
-                    <option value="4">4x</option>
+    </div>
+    <div id="settings-overlay" class="settings-overlay" aria-hidden="true" hidden>
+        <section
+            class="settings-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-title"
+        >
+            <div class="settings-header">
+                <h2 id="settings-title" class="settings-title" data-i18n="settings.title">
+                    SETTINGS
+                </h2>
+                <button
+                    id="settings-close"
+                    class="settings-close"
+                    type="button"
+                    data-i18n-aria-label="settings.close"
+                    aria-label="Close settings"
+                >X</button>
+            </div>
+            <fieldset class="settings-fieldset">
+                <div class="speed-setting">
+                    <label class="speed-label" for="scene-speed" data-i18n="settings.speed">SPEED</label>
+                    <select id="scene-speed" class="fps-target-select">
+                        <option value="1" selected data-i18n="option.speed.1">1x</option>
+                        <option value="2" data-i18n="option.speed.2">2x</option>
+                        <option value="4" data-i18n="option.speed.4">4x</option>
+                    </select>
+                </div>
+            </fieldset>
+            <fieldset class="settings-fieldset">
+                <div class="lighting-quality-setting">
+                    <label class="lighting-quality-label" for="lighting-quality" data-i18n="settings.lightingQuality">
+                        LIGHTING QUALITY
+                    </label>
+                    <select id="lighting-quality" class="fps-target-select">
+                        <option value="low" data-i18n="option.low">Low</option>
+                        <option value="medium" data-i18n="option.medium">Medium</option>
+                        <option value="high" selected data-i18n="option.high">High</option>
+                    </select>
+                </div>
+            </fieldset>
+            <fieldset class="settings-fieldset">
+                <div class="graphics-detail-setting">
+                    <label class="graphics-detail-label" for="graphics-detail" data-i18n="settings.graphicsDetail">
+                        GRAPHICS DETAIL
+                    </label>
+                    <select id="graphics-detail" class="fps-target-select">
+                        <option value="low" data-i18n="option.low">Low</option>
+                        <option value="medium" data-i18n="option.medium">Medium</option>
+                        <option value="high" selected data-i18n="option.high">High</option>
+                        <option value="insane" data-i18n="option.insane">Insane</option>
+                    </select>
+                </div>
+            </fieldset>
+            <div class="fps-target-setting">
+                <label class="fps-target-label" for="fps-target" data-i18n="settings.fpsTarget">
+                    FPS TARGET
+                </label>
+                <select id="fps-target" class="fps-target-select">
+                    <option value="15" data-i18n="option.fps.15">15 FPS</option>
+                    <option value="30" data-i18n="option.fps.30">30 FPS</option>
+                    <option value="60" selected data-i18n="option.fps.60">60 FPS</option>
                 </select>
             </div>
-        </fieldset>
-        <fieldset class="settings-fieldset">
-            <div class="lighting-quality-setting">
-                <label class="lighting-quality-label" for="lighting-quality">VALAISTUKSEN LAATU</label>
-                <select id="lighting-quality" class="fps-target-select">
-                    <option value="low">Matala</option>
-                    <option value="medium">Keskitaso</option>
-                    <option value="high" selected>Korkea</option>
-                </select>
-            </div>
-        </fieldset>
-        <fieldset class="settings-fieldset">
-            <div class="graphics-detail-setting">
-                <label class="graphics-detail-label" for="graphics-detail">YKSITYISKOHDAT</label>
-                <select id="graphics-detail" class="fps-target-select">
-                    <option value="low">Matala</option>
-                    <option value="medium">Keskitaso</option>
-                    <option value="high" selected>Korkea</option>
-                    <option value="insane">Älytön</option>
-                </select>
-            </div>
-        </fieldset>
-        <div class="fps-target-setting">
-            <label class="fps-target-label" for="fps-target">FPS-TAVOITE</label>
-            <select id="fps-target" class="fps-target-select">
-                <option value="15">15 FPS</option>
-                <option value="30">30 FPS</option>
-                <option value="60" selected>60 FPS</option>
-            </select>
-        </div>
-    </section>
-</div>
-<script type="module" src="./js/main.js"></script> </body> </html>
+        </section>
+    </div>
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>

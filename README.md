@@ -12,7 +12,7 @@ https://moisturiz3r.github.io/webgl-demo/
 
 ## Controls and settings
 
-Choose a demo with the scene buttons. Open the settings menu to adjust:
+Choose a demo with the shared `/app` route and a query parameter: `/app?demo=01` for Summer Road, `/app?demo=02` for Christmas Road, and `/app?demo=03` for Hamster Room. Other URL settings such as `lighting`, `detail`, `speed`, and `lang` are preserved when switching demos. Open the settings menu to adjust:
 
 - Animation speed: 1×, 2×, or 4×.
 - Lighting quality.
@@ -20,6 +20,12 @@ Choose a demo with the scene buttons. Open the settings menu to adjust:
 - Target frame rate: 15, 30, or 60 FPS.
 
 The 3D view supports camera panning; zoom is disabled.
+
+## Translations
+
+The interface defaults to English and can be changed with the language button above the settings button. Use `?lang=fin` for Finnish and `?lang=eng` for English; the URL setting takes precedence over the saved language preference. On initial load, the active language is automatically added to the URL if no matching `lang` parameter is present. Translation files use UTF-8 JSON syntax with the `.lang` extension; `translations/languages.json` registers each language, URL code, and button abbreviation.
+
+To add a language, copy an existing translation file, translate every key in its `strings` object, then add its locale, display name, button abbreviation, and filename to `languages.json`. Keep placeholders such as `{actual}` and `{target}` unchanged. The language menu checks that all required keys and placeholders are present before applying a file.
 
 ## Generation layout
 

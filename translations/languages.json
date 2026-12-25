@@ -1,0 +1,19 @@
+{
+  "default": "en",
+  "languages": [
+    {
+      "code": "fi",
+      "urlCode": "fin",
+      "name": "Suomi",
+      "shortName": "FIN",
+      "file": "finnish_translation.lang"
+    },
+    {
+      "code": "en",
+      "urlCode": "eng",
+      "name": "English",
+      "shortName": "ENG",
+      "file": "english_translation.lang"
+    }
+  ]
+}

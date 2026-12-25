@@ -4,8 +4,10 @@ import { createHamsterScene } from './scenes/hamster-room.js';
 import { createRoadWorld } from './shared/road-world.js';
 import { createSummerRoad } from './scenes/summer-road.js';
 import { createChristmasRoad } from './scenes/christmas-road.js';
+import { initializeTranslations } from './shared/translations.js';
 
 try {
+const { translate } = await initializeTranslations();
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080510);
@@ -155,30 +157,43 @@ const {
 // Scene switching
 let currentScene = 'road';
 const appBasePath = new URL('../', import.meta.url).pathname.replace(/\/+$/, '');
-const scenePaths = {
-    road: `${appBasePath}/d01`,
-    christmas: `${appBasePath}/d02`,
-    hamster: `${appBasePath}/d03`
+const appRoutePath = `${appBasePath}/app`;
+const sceneDemoIds = {
+    road: '01',
+    christmas: '02',
+    hamster: '03'
 };
-const scenesByPath = new Map([
+const scenesByDemoId = new Map(
+    Object.entries(sceneDemoIds).map(([scene, demoId]) => [demoId, scene])
+);
+const legacyScenesByPath = new Map([
     ['/d01', 'road'],
     ['/d02', 'christmas'],
-    ['/d03', 'hamster'],
-    ['/', 'road']
+    ['/d03', 'hamster']
 ]);
-function sceneFromPath(pathname) {
-    const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+function sceneFromLocation(location) {
+    const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
     const appPath = appBasePath && (
         normalizedPath === appBasePath || normalizedPath.startsWith(`${appBasePath}/`)
     )
         ? normalizedPath.slice(appBasePath.length) || '/'
         : normalizedPath;
-    return scenesByPath.get(appPath) ?? 'road';
+    const legacyScene = legacyScenesByPath.get(appPath);
+    if (legacyScene !== undefined) return legacyScene;
+    const demoId = new URLSearchParams(location.search).get('demo');
+    return scenesByDemoId.get(demoId) ?? 'road';
 }
-const sceneDescriptions = {
-    road: 'KESÄTIE / KUKKIVAT NIITYT',
-    christmas: 'JOULUTIE / LAHJAT JA LUMIUKOT',
-    hamster: 'HAMSTERI / JOULUHUONE'
+function sceneUrl(name) {
+    const params = new URLSearchParams([['demo', sceneDemoIds[name]]]);
+    for (const [key, value] of new URLSearchParams(window.location.search)) {
+        if (key !== 'demo') params.append(key, value);
+    }
+    return `${appRoutePath}?${params.toString()}${window.location.hash}`;
+}
+const sceneDescriptionKeys = {
+    road: 'scene.road',
+    christmas: 'scene.christmas',
+    hamster: 'scene.hamster'
 };
 function configureHamsterCamera() {
     const portrait = window.innerWidth / window.innerHeight < 1;
@@ -200,7 +215,8 @@ function setScene(name, updateUrl = true, replaceUrl = false) {
     currentScene = name;
     manualCameraInput = false;
     lastManualCameraInput = performance.now();
-    document.getElementById('scene-description').textContent = sceneDescriptions[name];
+    document.getElementById('scene-description').textContent =
+        translate(sceneDescriptionKeys[name]);
     document.querySelector('.interface').classList.toggle('christmas-theme', name !== 'road');
     document.querySelectorAll('[data-scene]').forEach(button => {
         button.classList.toggle( 'active', button.dataset.scene === name );
@@ -241,18 +257,21 @@ function setScene(name, updateUrl = true, replaceUrl = false) {
         controls.target.copy(defaultPose.targetPosition);
         controls.update();
     }
-    if (updateUrl && window.location.pathname !== scenePaths[name]) {
+    if (updateUrl && (
+        window.location.pathname !== appRoutePath
+        || new URLSearchParams(window.location.search).get('demo') !== sceneDemoIds[name]
+    )) {
         if (replaceUrl) {
             window.history.replaceState(
                 { scene: name },
                 '',
-                `${scenePaths[name]}${window.location.search}${window.location.hash}`
+                sceneUrl(name)
             );
         } else {
             window.history.pushState(
                 { scene: name },
                 '',
-                `${scenePaths[name]}${window.location.search}${window.location.hash}`
+                sceneUrl(name)
             );
         }
     }
@@ -263,7 +282,7 @@ document.querySelectorAll('[data-scene]').forEach(button => { button.addEventLis
 });
 window.addEventListener('popstate', () => {
     applyGraphicsSettingsFromUrl();
-    setScene(sceneFromPath(window.location.pathname), false);
+    setScene(sceneFromLocation(window.location), false);
 });
 const menuToggle = document.getElementById('menu-toggle');
 const settingsOverlay = document.getElementById('settings-overlay');
@@ -349,7 +368,7 @@ setSceneSpeed(sceneSpeedSelect.value);
 const graphicsDetailLevels = new Map([
     ['low', { summerTrees: 650, bushes: 120, flowers: 360, clouds: 30, christmasTrees: 450, presents: 48, candyCanes: 18, snowmen: 8, stars: 90, snowflakes: 180, roomPresents: 12 }],
     ['medium', { summerTrees: 700, bushes: 150, flowers: 480, clouds: 40, christmasTrees: 510, presents: 72, candyCanes: 18, snowmen: 12, stars: 200, snowflakes: 600, roomPresents: 20 }],
-    ['high', { summerTrees: 1140, bushes: 180, flowers: 900, clouds: 60, christmasTrees: 830, presents: 108, candyCanes: 18, snowmen: 24, stars: 420, snowflakes: 1400, roomPresents: 126 }],
+    ['high', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 60, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 24, stars: 420, snowflakes: 1400, roomPresents: 126 }],
     ['insane', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 60, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 60, stars: 900, snowflakes: 2400, roomPresents: 182 }]
 ]);
 const graphicsDetailMeshes = [
@@ -494,9 +513,15 @@ function setTargetFps(value) {
     lastFrameTime = performance.now() - targetFrameDuration;
     fpsMeasureStart = performance.now();
     fpsFrameCount = 0;
-    fpsCounter.textContent = `FPS:--/${targetFps}`;
+    fpsCounter.textContent = translate('fps.initial', { target: targetFps });
 }
 fpsTargetSelect.addEventListener('change', () => setTargetFps(fpsTargetSelect.value));
+fpsCounter.textContent = translate('fps.initial', { target: targetFps });
+window.addEventListener('translationchange', () => {
+    document.getElementById('scene-description').textContent =
+        translate(sceneDescriptionKeys[currentScene]);
+    fpsCounter.textContent = translate('fps.initial', { target: targetFps });
+});
 function renderAndMeasure(timestamp) {
     renderer.render(scene, camera);
     if (!hasRenderedInitialFrame) {
@@ -506,7 +531,10 @@ function renderAndMeasure(timestamp) {
     fpsFrameCount++;
     const fpsElapsed = timestamp - fpsMeasureStart;
     if (fpsElapsed >= 500) {
-        fpsCounter.textContent = `FPS:${Math.round(fpsFrameCount * 1000 / fpsElapsed)}/${targetFps}`;
+        fpsCounter.textContent = translate('fps.counter', {
+            actual: Math.round(fpsFrameCount * 1000 / fpsElapsed),
+            target: targetFps
+        });
         fpsFrameCount = 0;
         fpsMeasureStart = timestamp;
     }
@@ -591,7 +619,7 @@ window.addEventListener('resize', () => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
-setScene(sceneFromPath(window.location.pathname), true, true);
+setScene(sceneFromLocation(window.location), true, true);
 requestAnimationFrame(animate);
 } catch (error) {
     console.error(error); document.getElementById('loading').classList.add('hidden'); 
