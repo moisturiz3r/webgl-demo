@@ -1,9 +1,11 @@
-import { createPineFoliageGenerator } from './pine-foliage.js';
-import { createSpruceFoliageGenerator } from '../shared/spruce-foliage.js';
+import {
+    createPineFoliageGenerator,
+    createSpruceFoliageGenerator
+} from './summer-spruce.js';
 import {
     addSummerBroadleafFoliage,
     broadleafTierHeights
-} from './summer-broadleaf.js';
+} from './summer-pine.js';
 
 const crownTierHeights = [1.55, 2.45, 3.25];
 const crownTierWidths = [1.35, 1.05, 0.78];
@@ -84,11 +86,16 @@ export function createSummerTrees(THREE, road) {
         );
         const scale = 0.55 + random() * (summerTreeScaleMax[rowIndex] - 0.55);
         const treeShade = 0.92 + treeShadeRandom() * 0.16;
+        const trunkHeightScale = broadleaf ? 1 : 2 / 1.8;
         addSummerFootprint(summerTreeFootprints, point, scale * 2.0);
         matrix.compose(
-            new THREE.Vector3(point.x, point.y + 0.9 * scale, point.z),
+            new THREE.Vector3(
+                point.x,
+                point.y + 0.9 * scale * trunkHeightScale,
+                point.z
+            ),
             new THREE.Quaternion(),
-            new THREE.Vector3(scale, scale, scale)
+            new THREE.Vector3(scale, scale * trunkHeightScale, scale)
         );
         trunks.setMatrixAt(i, matrix);
         if (!broadleaf) {

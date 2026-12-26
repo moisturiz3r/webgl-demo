@@ -1,7 +1,7 @@
 // Build Demo 3's room, hamster model, and speed-driven animations.
-import { createGiftBoxes } from '../shared/gift-boxes.js';
-import { createPineTree } from '../assets/pine-foliage.js';
-import { createSpruceFoliageGenerator } from '../shared/spruce-foliage.js';
+import { createGiftBoxes } from '../assets/gift-boxes.js';
+import { createSummerBroadleafTree as createSummerPineTree } from '../assets/summer-pine.js';
+import { createSpruceFoliageGenerator } from '../assets/summer-spruce.js';
 
 export function createHamsterScene(
     THREE,
@@ -327,9 +327,10 @@ outsideClouds.forEach(cloud => {
 });
 
 const outsideTreeRandom = seededRandom(4317);
-const outsideTreePositions = [];
+const outsideTreePositionsByZone = [];
 const outsideTreeFootprints = [];
 function addOutsideTreeZone(zone, count) {
+    const zoneTreePositions = [];
     for (let i = 0; i < count; i++) {
         let placedTree = null;
         for (let attempt = 0; attempt < 5000 && !placedTree; attempt++) {
@@ -346,7 +347,7 @@ function addOutsideTreeZone(zone, count) {
             });
             if (!overlaps) {
                 placedTree = { x, z, scale };
-                outsideTreePositions.push(placedTree);
+                zoneTreePositions.push(placedTree);
                 outsideTreeFootprints.push({ x, z, radius });
             }
         }
@@ -354,6 +355,7 @@ function addOutsideTreeZone(zone, count) {
             throw new Error(`Unable to place exterior tree ${i + 1} in ${zone.name}`);
         }
     }
+    outsideTreePositionsByZone.push(zoneTreePositions);
 }
 addOutsideTreeZone({ name: 'back forest', minX: -45, maxX: 45, minZ: -115, maxZ: -30 }, 55);
 addOutsideTreeZone({ name: 'back horizon', minX: -45, maxX: 45, minZ: -180, maxZ: -115 }, 35);
@@ -362,6 +364,13 @@ addOutsideTreeZone({ name: 'bridge middle', minX: 60, maxX: 120, minZ: -95, maxZ
 addOutsideTreeZone({ name: 'bridge horizon', minX: 95, maxX: 175, minZ: -165, maxZ: -90 }, 30);
 addOutsideTreeZone({ name: 'side forest', minX: 45, maxX: 125, minZ: -8, maxZ: 100 }, 65);
 addOutsideTreeZone({ name: 'side horizon', minX: 125, maxX: 180, minZ: -8, maxZ: 100 }, 30);
+const outsideTreePositions = [];
+const maxOutsideTreeZoneCount = Math.max(...outsideTreePositionsByZone.map(zone => zone.length));
+for (let index = 0; index < maxOutsideTreeZoneCount; index++) {
+    for (const zonePositions of outsideTreePositionsByZone) {
+        if (index < zonePositions.length) outsideTreePositions.push(zonePositions[index]);
+    }
+}
 const outsideTreeTierHeights = [1.55, 2.45, 3.25];
 const outsideTreeTierWidths = [1.35, 1.05, 0.78];
 const outsideTreeCrownColors = [0x34652d, 0x3c7132, 0x2e5e29];
@@ -417,18 +426,18 @@ outsideTreeCrowns.instanceMatrix.needsUpdate = true;
 if (outsideTreeCrowns.instanceColor) outsideTreeCrowns.instanceColor.needsUpdate = true;
 hamsterGroup.add(outsideTreeTrunks, outsideTreeCrowns);
 
-const outsidePineScale = 2.5;
+const outsidePineScale = 3.2;
 const outsidePinePosition = {
     x: sideWallCenterX + 5.5,
     z: sideWindowCenterZ - 3.5
 };
-const outsidePineFootprintRadius = 1.7 * outsidePineScale + 0.25;
+const outsidePineFootprintRadius = 1.8 * outsidePineScale + 0.25;
 outsideTreeFootprints.push({
     x: outsidePinePosition.x,
     z: outsidePinePosition.z,
     radius: outsidePineFootprintRadius
 });
-const outsidePine = createPineTree(THREE, seededRandom(4317));
+const outsidePine = createSummerPineTree(THREE, seededRandom(4317));
 outsidePine.position.set(
     outsidePinePosition.x,
     roomFloorTopY,
@@ -451,42 +460,57 @@ const outsideSnowClumpTotalZoneArea = outsideSnowClumpZoneAreas.reduce(
 );
 const outsideSnowBankFootprints = [];
 const outsideSnowPatchFootprints = [];
+const snowOverlapFallbackFootprints = new WeakSet();
 function placeOutsideSnowClump(radius, assetName, occupiedSnowFootprints) {
-    for (let attempt = 0; attempt < 5000; attempt++) {
-        const zoneRoll = outsideSnowClumpRandom() * outsideSnowClumpTotalZoneArea;
-        const zoneIndex = zoneRoll < outsideSnowClumpZoneAreas[0] ? 0 : 1;
-        const zone = outsideSnowClumpZones[zoneIndex];
-        const xInset = zoneIndex === 1 ? radius : 0;
-        const x = zone.minX + xInset
-            + outsideSnowClumpRandom() * (zone.maxX - zone.minX - 2 * xInset);
-        const z = zone.minZ + outsideSnowClumpRandom() * (zone.maxZ - zone.minZ);
-        const overlapsTree = outsideTreeFootprints.some(footprint => {
-            const dx = x - footprint.x;
-            const dz = z - footprint.z;
-            const minDistance = radius + footprint.radius;
-            return dx * dx + dz * dz < minDistance * minDistance;
-        });
-        if (overlapsTree) continue;
-        const overlapsSnow = occupiedSnowFootprints.some(footprint => {
-            const dx = x - footprint.x;
-            const dz = z - footprint.z;
-            const minDistance = radius + footprint.radius;
-            return dx * dx + dz * dz < minDistance * minDistance;
-        });
-        if (overlapsSnow) continue;
-        occupiedSnowFootprints.push({ x, z, radius });
-        return { x, y: roomFloorTopY, z };
+    function tryPlace(avoidSnowOverlap) {
+        for (let attempt = 0; attempt < 5000; attempt++) {
+            const zoneRoll = outsideSnowClumpRandom() * outsideSnowClumpTotalZoneArea;
+            const zoneIndex = zoneRoll < outsideSnowClumpZoneAreas[0] ? 0 : 1;
+            const zone = outsideSnowClumpZones[zoneIndex];
+            const xInset = zoneIndex === 1 ? radius : 0;
+            const x = zone.minX + xInset
+                + outsideSnowClumpRandom() * (zone.maxX - zone.minX - 2 * xInset);
+            const z = zone.minZ + outsideSnowClumpRandom() * (zone.maxZ - zone.minZ);
+            const overlapsTree = outsideTreeFootprints.some(footprint => {
+                const dx = x - footprint.x;
+                const dz = z - footprint.z;
+                const minDistance = radius + footprint.radius;
+                return dx * dx + dz * dz < minDistance * minDistance;
+            });
+            if (overlapsTree) continue;
+            if (avoidSnowOverlap) {
+                const overlapsSnow = occupiedSnowFootprints.some(footprint => {
+                    const dx = x - footprint.x;
+                    const dz = z - footprint.z;
+                    const minDistance = radius + footprint.radius;
+                    return dx * dx + dz * dz < minDistance * minDistance;
+                });
+                if (overlapsSnow) continue;
+            }
+            occupiedSnowFootprints.push({ x, z, radius });
+            return { x, y: roomFloorTopY, z };
+        }
+        return null;
     }
-    throw new Error(`Unable to place exterior ${assetName} without overlap`);
+    const avoidSnowOverlap = !snowOverlapFallbackFootprints.has(occupiedSnowFootprints);
+    let point = avoidSnowOverlap ? tryPlace(true) : null;
+    if (point === null) {
+        snowOverlapFallbackFootprints.add(occupiedSnowFootprints);
+        point = tryPlace(false);
+    }
+    if (point === null) {
+        throw new Error(`Unable to place exterior ${assetName} without overlapping trees`);
+    }
+    return point;
 }
 
-const outsideSnowBankCount = 800;
+const outsideSnowBankCount = 1800;
 const outsideSnowBanks = new THREE.InstancedMesh(
     snowDriftGeometry,
     new THREE.MeshLambertMaterial({ color: 0xf5f8fc }),
     outsideSnowBankCount
 );
-const outsideSnowPatchCount = 1500;
+const outsideSnowPatchCount = 3375;
 const outsideSnowPatches = new THREE.InstancedMesh(
     snowDriftGeometry,
     new THREE.MeshLambertMaterial({ color: 0xffffff }),
@@ -541,7 +565,7 @@ outsideSnowPatches.instanceMatrix.needsUpdate = true;
 if (outsideSnowPatches.instanceColor) outsideSnowPatches.instanceColor.needsUpdate = true;
 hamsterGroup.add(outsideSnowPatches);
 
-const outsideSnowflakeCapacity = 2400;
+const outsideSnowflakeCapacity = 14400;
 const outsideSnowflakeRandom = seededRandom(9371);
 const outsideSnowPositions = new Float32Array(outsideSnowflakeCapacity * 3);
 const outsideSnowGroundHeights = new Float32Array(outsideSnowflakeCapacity);
@@ -584,10 +608,13 @@ const outsideSnowfall = new THREE.Points(
 );
 outsideSnowfall.frustumCulled = false;
 hamsterGroup.add(outsideSnowfall);
-let activeOutsideSnowflakeCount = 1400;
+let activeOutsideSnowflakeCount = outsideSnowflakeCapacity;
 outsideSnowGeometry.setDrawRange(0, activeOutsideSnowflakeCount);
 function setOutsideSnowflakeCount(count) {
-    activeOutsideSnowflakeCount = count;
+    activeOutsideSnowflakeCount = Math.min(
+        Math.round(count),
+        outsideSnowflakeCapacity
+    );
     outsideSnowGeometry.setDrawRange(0, activeOutsideSnowflakeCount);
 }
 function updateHamsterSnowfall(delta, time) {
@@ -839,9 +866,6 @@ for (let i = 0; i < 15; i++) {
         roomTreeZ + Math.sin(angle) * radius
     );
     hamsterGroup.add(ornament);
-    const ornamentLight = new THREE.PointLight(ornamentStyle.color, 1.8, 3.2, 2);
-    ornamentLight.position.copy(ornament.position);
-    hamsterGroup.add(ornamentLight);
 }
 // Demo 3 presents: reject placements that overlap room obstacles or other gifts.
 const roomPresentCount = 182;
@@ -1021,7 +1045,7 @@ const hamsterBody = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), hamsterFu
 hamsterBody.scale.set(0.7, 0.47, 0.43);
 hamsterBodyMotion.add(hamsterBody);
 const hamsterBelly = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), hamsterCream);
-hamsterBelly.position.set(0, -0.28, 0.12);
+hamsterBelly.position.set(0, -0.28, 0.04);
 hamsterBelly.scale.set(0.43, 0.25, 0.21);
 hamsterBodyMotion.add(hamsterBelly);
 const hamsterHead = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), hamsterFur);
@@ -1337,6 +1361,11 @@ return {
     updateBlink: updateHamsterBlink,
     updateSweat: updateHamsterSweat,
     updateRun: updateHamsterRun,
+    outsideClouds,
+    outsideTreeTrunks,
+    outsideTreeCrowns,
+    outsideSnowBanks,
+    outsideSnowPatches,
     setSnowflakeCount: setOutsideSnowflakeCount,
     updateSnowfall: updateHamsterSnowfall
 };

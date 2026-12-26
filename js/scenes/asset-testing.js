@@ -1,6 +1,4 @@
-import { createPineTree } from '../assets/pine-foliage.js';
 import { createPineTree as createSummerSpruceTree } from '../assets/summer-spruce.js';
-import { createSummerBroadleafTree } from '../assets/summer-broadleaf.js';
 import { createSummerBroadleafTree as createSummerPineTree } from '../assets/summer-pine.js';
 import { createSummerBushSample } from '../assets/summer-bushes.js';
 import { createSummerCloud } from '../assets/summer-clouds.js';
@@ -45,32 +43,29 @@ export function createDemoOneAssetGallery(THREE, scene, seededRandom) {
     const group = new THREE.Group();
     const assets = [
         {
-            filename: 'pine-foliage.js',
-            create: () => createPineTree(THREE, seededRandom(6101))
-        },
-        {
             filename: 'summer-spruce.js',
+            labelHeight: 6.5,
             create: () => createSummerSpruceTree(THREE, seededRandom(6101))
         },
         {
-            filename: 'summer-broadleaf.js',
-            create: () => createSummerBroadleafTree(THREE, seededRandom(6102))
-        },
-        {
             filename: 'summer-pine.js',
+            labelHeight: 6.5,
             create: () => createSummerPineTree(THREE, seededRandom(6102))
         },
         {
             filename: 'summer-bushes.js',
+            labelHeight: 1.8,
             create: () => createSummerBushSample(THREE, seededRandom(6103))
         },
         {
             filename: 'summer-grass.js',
+            labelHeight: 1.5,
             create: () => createSummerGrassTuft(THREE, 1)
         },
         ...['Sphere', 'Dodecahedron', 'Cone', 'Ring'].map((shape, flowerType) => ({
             filename: 'summer-flowers.js',
             variant: shape,
+            labelHeight: 2.5,
             create: () => createSummerFlower(
                 THREE,
                 flowerType,
@@ -79,37 +74,45 @@ export function createDemoOneAssetGallery(THREE, scene, seededRandom) {
         })),
         {
             filename: 'summer-rocks.js',
+            labelHeight: 1.8,
             create: () => createSummerRock(THREE, seededRandom(6120))
         },
         ...[0, 1, 2].map(shapeIndex => ({
             filename: 'summer-clouds.js',
             variant: `Shape ${shapeIndex + 1}`,
+            labelHeight: 3.5,
             create: () => createSummerCloud(THREE, shapeIndex, 0.85)
         }))
     ];
 
-    const spacing = 6.5;
-    const labelHeight = 8.2;
-    const galleryWidth = (assets.length - 1) * spacing + 5.8;
-    const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(galleryWidth + 20, 120),
-        new THREE.MeshLambertMaterial({ color: 0xc8d7dc })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.02;
-    group.add(ground);
+    const columns = Math.ceil(assets.length / 2);
+    const columnSpacing = 6.2;
+    const topRowOffset = 2;
+    const bottomRowOffset = -6.5;
+    const displayDepth = 8;
+    const cameraSlope = 0.08;
+    const galleryHeight = 34;
+    const galleryWidth = (columns - 1) * columnSpacing + 6;
+    const ringCenterY = galleryHeight / 2 + displayDepth * cameraSlope;
+    const ringCenterZ = displayDepth;
+    const rowUp = new THREE.Vector3(0, 1, -cameraSlope).normalize();
 
     assets.forEach((asset, index) => {
-        const x = (index - (assets.length - 1) / 2) * spacing;
+        const row = Math.floor(index / columns);
+        const column = index % columns;
+        const x = (column - (columns - 1) / 2) * columnSpacing;
+        const rowOffset = row === 0 ? topRowOffset : bottomRowOffset;
+        const y = ringCenterY + rowOffset * rowUp.y;
+        const z = ringCenterZ + rowOffset * rowUp.z;
         const sample = asset.create();
-        sample.position.x = x;
+        sample.position.set(x, y, z);
         group.add(sample);
         const label = createAssetLabel(THREE, asset.filename, asset.variant);
-        label.position.set(x, labelHeight, 0);
+        label.position.set(x, y + asset.labelHeight, z);
         group.add(label);
     });
 
     group.visible = false;
     scene.add(group);
-    return { group, galleryWidth, galleryHeight: labelHeight + 1.45 };
+    return { group, galleryWidth, galleryHeight };
 }

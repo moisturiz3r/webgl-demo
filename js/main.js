@@ -88,9 +88,22 @@ function positionSunLight(target, height = 20, lateralX = 14, lateralZ = 58) {
     sunLight.position.set(target.x - lateralX, target.y + height, target.z + lateralZ);
 }
 const purpleLight = new THREE.PointLight(0x8c35ff, 65, 20);
-purpleLight.position.set(-4, 3, 4); scene.add(purpleLight); const goldLight = new THREE.PointLight(0xffbd42, 45, 20); 
-goldLight.position.set(4, -2, 3); scene.add(goldLight); const blueLight = new THREE.PointLight(0x247bff, 40, 20); 
-blueLight.position.set(0, 4, -5); scene.add(blueLight);
+purpleLight.position.set(-4, 3, 4);
+scene.add(purpleLight);
+const goldLight = new THREE.PointLight(0xffbd42, 45, 20);
+goldLight.position.set(4, -2, 3);
+scene.add(goldLight);
+const blueLight = new THREE.PointLight(0x247bff, 40, 20);
+blueLight.position.set(0, 4, -5);
+scene.add(blueLight);
+const roadFollowLight = new THREE.PointLight(0xffbe87, 1500, 400, 2);
+const roadFollowLightDirection = new THREE.Vector3();
+scene.add(roadFollowLight);
+function positionRoadFollowLight() {
+    camera.getWorldDirection(roadFollowLightDirection);
+    roadFollowLight.position.copy(camera.position)
+        .addScaledVector(roadFollowLightDirection, -6);
+}
 scene.background = new THREE.Color(0x456177);
 scene.fog = new THREE.FogExp2(0x456177, 0.0025);
 
@@ -173,6 +186,11 @@ const {
     updateBlink: updateHamsterBlink,
     updateSweat: updateHamsterSweat,
     updateRun: updateHamsterRun,
+    outsideClouds,
+    outsideTreeTrunks,
+    outsideTreeCrowns,
+    outsideSnowBanks,
+    outsideSnowPatches,
     setSnowflakeCount: setHamsterSnowflakeCount,
     updateSnowfall: updateHamsterSnowfall
 } = createHamsterScene(
@@ -292,14 +310,17 @@ function setScene(name, updateUrl = true, replaceUrl = false) {
     applyFogEnabledState();
     const isHamster = name === 'hamster';
     const isAssetTesting = name === 'testing';
+    const isChristmasRoad = name === 'christmas';
     ambientLight.intensity = isHamster ? 0.1 : 0.72;
-    sunLight.visible = !isHamster;
-    sunLight.castShadow = !isHamster && renderer.shadowMap.enabled;
+    ambientLight.visible = !isChristmasRoad;
+    sunLight.visible = !isHamster && !isChristmasRoad;
+    sunLight.castShadow = !isHamster && !isChristmasRoad && renderer.shadowMap.enabled;
+    purpleLight.visible = !isHamster && !isAssetTesting && !isChristmasRoad;
+    goldLight.visible = !isHamster && !isAssetTesting && !isChristmasRoad;
+    blueLight.visible = !isHamster && !isAssetTesting && !isChristmasRoad;
+    roadFollowLight.visible = isChristmasRoad;
     controls.enabled = true;
     controls.enableZoom = false;
-    purpleLight.visible = !isHamster && !isAssetTesting;
-    goldLight.visible = !isHamster && !isAssetTesting;
-    blueLight.visible = !isHamster && !isAssetTesting;
     if (isHamster) {
         controls.maxDistance = 15;
         camera.far = 250;
@@ -326,12 +347,12 @@ function setScene(name, updateUrl = true, replaceUrl = false) {
             cameraPose.cameraPosition,
             cameraPose.targetPosition
         );
-        positionSunLight(cameraPose.targetPosition);
         const defaultPose = roadCameraDefaultPoseAt(roadWorld.roadCameraZ);
         camera.position.copy(defaultPose.cameraPosition);
         controls.target.copy(defaultPose.targetPosition);
         controls.update();
     }
+    if (isChristmasRoad) positionRoadFollowLight();
     if (updateUrl && (
         window.location.pathname !== appRoutePath
         || new URLSearchParams(window.location.search).get('demo') !== sceneDemoIds[name]
@@ -414,10 +435,14 @@ function setLightingQuality(quality) {
     const settings = lightingQualitySettings.get(quality);
     if (settings === undefined) throw new RangeError(`Unknown lighting quality: ${quality}`);
     renderer.shadowMap.enabled = settings.shadowsEnabled;
-    sunLight.visible = currentScene !== 'hamster';
-    sunLight.castShadow = settings.shadowsEnabled && currentScene !== 'hamster';
+    const isChristmasRoad = currentScene === 'christmas';
+    sunLight.visible = currentScene !== 'hamster' && !isChristmasRoad;
+    sunLight.castShadow = settings.shadowsEnabled
+        && currentScene !== 'hamster'
+        && !isChristmasRoad;
     sunLight.intensity = 2.5;
     ambientLight.intensity = currentScene === 'hamster' ? 0.1 : 0.72;
+    ambientLight.visible = !isChristmasRoad;
     if (sunLight.shadow.map !== null) {
         sunLight.shadow.map.dispose();
         sunLight.shadow.map = null;
@@ -444,15 +469,17 @@ sceneSpeedSelect.addEventListener('change', () => {
 });
 setSceneSpeed(sceneSpeedSelect.value);
 const graphicsDetailLevels = new Map([
-    ['low', { summerTrees: 650, bushes: 120, flowers: 360, clouds: 90, christmasTrees: 450, presents: 48, candyCanes: 18, snowmen: 8, stars: 90, snowflakes: 180, roomPresents: 12 }],
-    ['medium', { summerTrees: 700, bushes: 150, flowers: 480, clouds: 120, christmasTrees: 510, presents: 72, candyCanes: 18, snowmen: 12, stars: 200, snowflakes: 600, roomPresents: 20 }],
-    ['high', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 180, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 24, stars: 420, snowflakes: 1400, roomPresents: 126 }],
-    ['insane', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 180, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 60, stars: 900, snowflakes: 2400, roomPresents: 182 }]
+    ['low', { summerTrees: 650, bushes: 120, flowers: 360, clouds: 90, christmasTrees: 450, presents: 48, candyCanes: 18, snowmen: 8, stars: 90, snowflakes: 180, outsideClouds: 90, outsideTrees: 60, outsideSnowBanks: 450, outsideSnowPatches: 844, outsideSnowflakes: 1080, roomPresents: 12 }],
+    ['medium', { summerTrees: 700, bushes: 150, flowers: 480, clouds: 120, christmasTrees: 510, presents: 72, candyCanes: 18, snowmen: 12, stars: 200, snowflakes: 600, outsideClouds: 180, outsideTrees: 125, outsideSnowBanks: 900, outsideSnowPatches: 1688, outsideSnowflakes: 3600, roomPresents: 20 }],
+    ['high', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 180, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 24, stars: 420, snowflakes: 1400, outsideClouds: 270, outsideTrees: 190, outsideSnowBanks: 1350, outsideSnowPatches: 2531, outsideSnowflakes: 8400, roomPresents: 126 }],
+    ['insane', { summerTrees: 2280, bushes: 400, flowers: 1800, clouds: 180, christmasTrees: 1660, presents: 240, candyCanes: 60, snowmen: 60, stars: 900, snowflakes: 2400, outsideClouds: 360, outsideTrees: 245, outsideSnowBanks: 1800, outsideSnowPatches: 3375, outsideSnowflakes: 14400, roomPresents: 182 }]
 ]);
 const graphicsDetailMeshes = [
     trunks, crowns, leafClusters, bushes, flowerStems, flowerCenters, ...clouds,
     ...flowerHeads, christmasTrunks, christmasCrowns, christmasStars, christmasStarCores, ornaments,
     presentBoxes, presentLids, presentRibbonX, presentRibbonZ, presentBows,
+    ...outsideClouds,
+    outsideTreeTrunks, outsideTreeCrowns, outsideSnowBanks, outsideSnowPatches,
     candyPoles, candyStripes, candyHooks, snowmanMeshes.snowmen,
     snowmanMeshes.snowmanHeads, snowmanMeshes.snowmanNoses,
     snowmanMeshes.snowmanEyes, snowmanMeshes.snowmanScarves,
@@ -501,7 +528,14 @@ function setGraphicsDetail(level) {
     setDetailInstanceCount(christmasSkyStars, settings.stars);
     setDetailInstanceCount(christmasSkyGlows, settings.stars);
     setSnowflakeCount(settings.snowflakes);
-    setHamsterSnowflakeCount(settings.snowflakes);
+    setHamsterSnowflakeCount(settings.outsideSnowflakes);
+    outsideClouds.forEach(cloud => {
+        setDetailInstanceCount(cloud, settings.outsideClouds / outsideClouds.length);
+    });
+    setDetailInstanceCount(outsideTreeTrunks, settings.outsideTrees);
+    setDetailInstanceCount(outsideTreeCrowns, settings.outsideTrees * 3);
+    setDetailInstanceCount(outsideSnowBanks, settings.outsideSnowBanks);
+    setDetailInstanceCount(outsideSnowPatches, settings.outsideSnowPatches);
     [roomPresentBoxes, roomPresentLids, roomPresentRibbonX, roomPresentRibbonZ, roomPresentBows]
         .forEach(mesh => setDetailInstanceCount(mesh, settings.roomPresents));
     [
@@ -687,7 +721,7 @@ function animate(timestamp) {
     }
     updateRoadStream();
     const cameraCenter = roadCenterAtWrapped(roadWorld.roadCameraZ);
-    positionSunLight(cameraCenter);
+    if (currentScene === 'road') positionSunLight(cameraCenter);
     const cameraPose = roadCameraPoseAt(roadWorld.roadCameraZ);
     constrainCameraToRoad(cameraPose.cameraPosition, cameraPose.targetPosition);
     camera.position.x += cameraPose.cameraPosition.x - previousCameraPose.cameraPosition.x;
@@ -704,20 +738,23 @@ function animate(timestamp) {
         camera.position.lerp(returnCameraPosition, returnBlend);
         controls.target.lerp(returnTargetPosition, returnBlend);
     }
-    purpleLight.position.set(
-        cameraCenter.x + Math.sin(t * 0.5) * 4,
-        cameraCenter.y + 5,
-        cameraCenter.z + 4
-    );
-    goldLight.position.set(
-        cameraCenter.x + Math.cos(t * 0.3) * 4,
-        cameraCenter.y + 2,
-        cameraCenter.z + 3
-    );
-    blueLight.position.set(cameraCenter.x, cameraCenter.y + 7, cameraCenter.z - 5);
+    if (currentScene === 'road') {
+        purpleLight.position.set(
+            cameraCenter.x + Math.sin(t * 0.5) * 4,
+            cameraCenter.y + 5,
+            cameraCenter.z + 4
+        );
+        goldLight.position.set(
+            cameraCenter.x + Math.cos(t * 0.3) * 4,
+            cameraCenter.y + 2,
+            cameraCenter.z + 3
+        );
+        blueLight.position.set(cameraCenter.x, cameraCenter.y + 7, cameraCenter.z - 5);
+    }
     controls.update();
     keepRoadCameraAboveGround();
-    if (currentScene === 'christmas') updateChristmasSnowfall(delta, t);
+    if (currentScene === 'christmas') positionRoadFollowLight();
+    if (currentScene === 'christmas') updateChristmasSnowfall(t, camera.position);
     renderAndMeasure(timestamp);
 }
 window.addEventListener('resize', () => {

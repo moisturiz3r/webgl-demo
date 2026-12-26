@@ -64,10 +64,10 @@ export function addSummerBroadleafFoliage(
 
 export function createSummerBroadleafTree(THREE, random) {
     const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.22, 0.28, 1.8, 6),
+        new THREE.CylinderGeometry(0.22, 0.28, 2, 6),
         new THREE.MeshLambertMaterial({ color: 0x7a4d31 })
     );
-    trunk.position.y = 0.9;
+    trunk.position.y = 1;
     const crowns = new THREE.InstancedMesh(
         new THREE.ConeGeometry(1.15, 2, 7),
         new THREE.MeshLambertMaterial({ color: 0xffffff }),

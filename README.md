@@ -9,7 +9,7 @@ https://moisturiz3r.github.io/webgl-demo/
 - **01 — Summer road:** a winding road through forest, fields, flowers, clouds, and roadside fog.
 - **02 — Christmas road:** a snowy road with spruces, ornaments, stars, snowmen, presents, candy canes, and snowfall.
 - **03 — Hamster room:** a decorated holiday room with a running hamster, snowy spruce forest, a pine outside the right window, and falling snow, speed-based expressions, blinking, and sweat animation.
-- **04 — Testing:** a left-to-right gallery of Demo 1's generated assets, labeled with their generator filenames.
+- **04 — Testing:** two camera-facing rows of Demo 1's generated assets, labeled with their generator filenames.
 
 ## Controls and settings
 
@@ -20,6 +20,8 @@ Choose a demo with the shared `/app` route and a query parameter: `/app?demo=01`
 - Lighting quality.
 - Graphics detail.
 - Target frame rate: 15, 30, or 60 FPS.
+
+The Christmas Road demo uses a wide-radius, dimmer 3400 K light that follows behind the camera.
 
 The 3D view supports camera panning; zoom is disabled.
 

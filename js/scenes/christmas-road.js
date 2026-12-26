@@ -1,5 +1,24 @@
 // Generate Demo 2's winter road, forest, decorations, and animated snowfall.
-import { createGiftBoxes } from '../shared/gift-boxes.js';
+import { createGiftBoxes } from '../assets/gift-boxes.js';
+import { createWinterCandyCanes } from '../assets/winter-cane.js';
+import { createWinterSnowmen } from '../assets/winter-snowman.js';
+
+const christmasSnowfallCycleHeight = 19.5;
+const christmasSnowfallZStride = 997;
+const christmasSnowfallLateralStride = 701;
+const christmasSnowfallCoordinateSpan = 90;
+const christmasSnowfallXMinimum = -45;
+const christmasSnowfallZMinimum = -65;
+const christmasSnowfallMaxCameraStep = 20;
+export function getSnowflakeFallOffset(initialOffset, fallSpeed, time) {
+    const offset = (initialOffset - fallSpeed * time) % christmasSnowfallCycleHeight;
+    return offset < 0 ? offset + christmasSnowfallCycleHeight : offset;
+}
+
+export function wrapSnowfallCoordinate(value, minimum, span) {
+    const offset = (value - minimum) % span;
+    return minimum + (offset < 0 ? offset + span : offset);
+}
 
 export function createChristmasRoad(THREE, scene, road, summer) {
     const {
@@ -19,12 +38,7 @@ export function createChristmasRoad(THREE, scene, road, summer) {
 const pineTrunkGeometry = trunkGeometry;
 const pineGeometry = crownGeometry;
 const snowDriftGeometry = new THREE.DodecahedronGeometry(0.75, 1);
-const snowmanBodyGeometry = new THREE.SphereGeometry(0.55, 8, 6);
-const snowmanHeadGeometry = new THREE.SphereGeometry(0.37, 8, 6);
-const snowmanNoseGeometry = new THREE.ConeGeometry(0.1, 0.38, 5);
-const snowmanEyeGeometry = new THREE.SphereGeometry(0.055, 5, 4);
-const snowmanScarfGeometry = new THREE.CylinderGeometry(0.48, 0.53, 0.16, 8);
-// Demo 2 snow generator: build broken-up snowbanks, ground patches, and roadside snowmen.
+// Demo 2 snow generator: build broken-up snowbanks and ground patches.
 function addSnowDetails(group, seed) {
     const random = seededRandom(seed);
     const matrix = new THREE.Matrix4();
@@ -105,91 +119,13 @@ function addSnowDetails(group, seed) {
     snowPatches.instanceColor.needsUpdate = true;
     group.add(snowPatches);
 
-    const snowmanCount = 60;
-    const snowmen = new THREE.InstancedMesh(
-        snowmanBodyGeometry,
-        new THREE.MeshLambertMaterial({ color: 0xf7fbff }),
-        snowmanCount
-    );
-    const snowmanHeads = new THREE.InstancedMesh(
-        snowmanHeadGeometry,
-        new THREE.MeshLambertMaterial({ color: 0xffffff }),
-        snowmanCount
-    );
-    const snowmanNoses = new THREE.InstancedMesh(
-        snowmanNoseGeometry,
-        new THREE.MeshLambertMaterial({ color: 0xff9148 }),
-        snowmanCount
-    );
-    const snowmanEyes = new THREE.InstancedMesh(
-        snowmanEyeGeometry,
-        new THREE.MeshLambertMaterial({ color: 0x263244 }),
-        snowmanCount * 2
-    );
-    const snowmanScarves = new THREE.InstancedMesh(
-        snowmanScarfGeometry,
-        new THREE.MeshLambertMaterial({ color: 0xd94452 }),
-        snowmanCount
-    );
-    const snowmanUp = new THREE.Vector3(0, 1, 0);
-    const snowmanForward = new THREE.Vector3();
-    const snowmanRight = new THREE.Vector3();
-    const snowmanFacing = new THREE.Quaternion();
-    let eyeIndex = 0;
-    for (let i = 0; i < snowmanCount; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const faceYaw = -side * Math.PI / 4;
-        snowmanForward.set(Math.sin(faceYaw), 0, Math.cos(faceYaw));
-        snowmanRight.set(Math.cos(faceYaw), 0, -Math.sin(faceYaw));
-        const z = randomRoadZ(random);
-        const point = roadPointAt(z, side * (10 + random() * 16));
-        const size = 0.8 + random() * 0.45;
-        matrix.compose(
-            new THREE.Vector3(point.x, point.y + 0.52 * size, point.z),
-            identity,
-            new THREE.Vector3(size, size, size)
-        );
-        snowmen.setMatrixAt(i, matrix);
-        matrix.compose(
-            new THREE.Vector3(point.x, point.y + 1.25 * size, point.z),
-            identity,
-            new THREE.Vector3(size, size, size)
-        );
-        snowmanHeads.setMatrixAt(i, matrix);
-        matrix.compose(
-            new THREE.Vector3(point.x, point.y + 0.9 * size, point.z),
-            identity,
-            new THREE.Vector3(size, size, size)
-        );
-        snowmanScarves.setMatrixAt(i, matrix);
-        matrix.compose(
-            new THREE.Vector3(
-                point.x + snowmanForward.x * 0.32 * size,
-                point.y + 1.26 * size,
-                point.z + snowmanForward.z * 0.32 * size
-            ),
-            snowmanFacing.setFromUnitVectors(snowmanUp, snowmanForward),
-            new THREE.Vector3(size, size, size)
-        );
-        snowmanNoses.setMatrixAt(i, matrix);
-        for (const eyeOffset of [-0.12, 0.12]) {
-            matrix.compose(
-                new THREE.Vector3(
-                    point.x + (snowmanForward.x * 0.29 + snowmanRight.x * eyeOffset) * size,
-                    point.y + 1.36 * size,
-                    point.z + (snowmanForward.z * 0.29 + snowmanRight.z * eyeOffset) * size
-                ),
-                identity,
-                new THREE.Vector3(size, size, size)
-            );
-            snowmanEyes.setMatrixAt(eyeIndex++, matrix);
-        }
-    }
-    [snowmen, snowmanHeads, snowmanNoses, snowmanEyes, snowmanScarves].forEach(mesh => {
-        mesh.instanceMatrix.needsUpdate = true;
+    const snowmanMeshes = createWinterSnowmen(THREE, {
+        random,
+        randomRoadZ,
+        roadPointAt
     });
-    group.add(snowmen, snowmanHeads, snowmanNoses, snowmanEyes, snowmanScarves);
-    return { snowmen, snowmanHeads, snowmanNoses, snowmanEyes, snowmanScarves };
+    group.add(...snowmanMeshes.meshes);
+    return snowmanMeshes;
 }
 // Christmas demo: snowmen, decorated trees, candy canes, and oversized presents
 const christmasGroup = new THREE.Group();
@@ -257,26 +193,34 @@ christmasSkyStars.instanceMatrix.needsUpdate = true;
 christmasSkyStars.instanceColor.needsUpdate = true;
 christmasSkyGlows.instanceMatrix.needsUpdate = true;
 christmasGroup.add(christmasSkyGlows, christmasSkyStars);
-// Demo 2 snowfall: initialize seeded flakes and retain per-flake data for animation updates.
+// Stratify seeded flakes so every graphics-detail prefix fills the view volume.
 const christmasSnowfallCount = 2400;
 const christmasSnowRandom = seededRandom(8853);
 const christmasSnowPositions = new Float32Array(christmasSnowfallCount * 3);
-const christmasSnowGroundHeights = new Float32Array(christmasSnowfallCount);
 const christmasSnowBaseX = new Float32Array(christmasSnowfallCount);
 const christmasSnowBaseZ = new Float32Array(christmasSnowfallCount);
+const christmasSnowFallOffsets = new Float32Array(christmasSnowfallCount);
 const christmasSnowWindPhases = new Float32Array(christmasSnowfallCount);
 const christmasSnowFallSpeeds = new Float32Array(christmasSnowfallCount);
+const christmasSnowfallBottomOffset = -0.9;
+let previousSnowCameraX = null;
+let previousSnowCameraZ = null;
 for (let i = 0; i < christmasSnowfallCount; i++) {
-    const point = roadPointAt(
-        randomRoadZ(christmasSnowRandom),
-        (christmasSnowRandom() - 0.5) * 90
-    );
-    christmasSnowBaseX[i] = point.x;
-    christmasSnowBaseZ[i] = point.z;
-    christmasSnowGroundHeights[i] = point.y;
-    christmasSnowPositions[i * 3] = point.x;
-    christmasSnowPositions[i * 3 + 1] = point.y + 4 + christmasSnowRandom() * 16;
-    christmasSnowPositions[i * 3 + 2] = point.z;
+    const zSlot = (i * christmasSnowfallZStride) % christmasSnowfallCount;
+    const lateralSlot = (i * christmasSnowfallLateralStride) % christmasSnowfallCount;
+    const baseZ = christmasSnowfallZMinimum + (
+        (zSlot + christmasSnowRandom()) / christmasSnowfallCount
+    ) * christmasSnowfallCoordinateSpan;
+    const baseX = christmasSnowfallXMinimum + (
+        (lateralSlot + christmasSnowRandom()) / christmasSnowfallCount
+    ) * christmasSnowfallCoordinateSpan;
+    christmasSnowBaseX[i] = baseX;
+    christmasSnowBaseZ[i] = baseZ;
+    christmasSnowPositions[i * 3] = baseX;
+    const initialHeight = 2.5 + christmasSnowRandom() * 16;
+    christmasSnowFallOffsets[i] = initialHeight - christmasSnowfallBottomOffset;
+    christmasSnowPositions[i * 3 + 1] = initialHeight;
+    christmasSnowPositions[i * 3 + 2] = baseZ;
     christmasSnowWindPhases[i] = christmasSnowRandom() * Math.PI * 2;
     christmasSnowFallSpeeds[i] = 1.2 + christmasSnowRandom() * 1.8;
 }
@@ -302,17 +246,39 @@ function setSnowflakeCount(count) {
     activeSnowflakeCount = count;
     christmasSnowGeometry.setDrawRange(0, activeSnowflakeCount);
 }
-// Animate falling flakes, recycle them above ground, and add gentle wind drift.
-function updateChristmasSnowfall(delta, time) {
+// Keep the snow volume around the camera so it never runs out along the road.
+function updateChristmasSnowfall(time, cameraPosition) {
+    christmasSnowfall.position.copy(cameraPosition).sub(christmasGroup.position);
+    if (previousSnowCameraX !== null && previousSnowCameraZ !== null) {
+        const cameraDeltaX = cameraPosition.x - previousSnowCameraX;
+        const cameraDeltaZ = cameraPosition.z - previousSnowCameraZ;
+        if (Math.hypot(cameraDeltaX, cameraDeltaZ) < christmasSnowfallMaxCameraStep) {
+            for (let i = 0; i < christmasSnowfallCount; i++) {
+                christmasSnowBaseX[i] = wrapSnowfallCoordinate(
+                    christmasSnowBaseX[i] - cameraDeltaX,
+                    christmasSnowfallXMinimum,
+                    christmasSnowfallCoordinateSpan
+                );
+                christmasSnowBaseZ[i] = wrapSnowfallCoordinate(
+                    christmasSnowBaseZ[i] - cameraDeltaZ,
+                    christmasSnowfallZMinimum,
+                    christmasSnowfallCoordinateSpan
+                );
+            }
+        }
+    }
+    previousSnowCameraX = cameraPosition.x;
+    previousSnowCameraZ = cameraPosition.z;
     for (let i = 0; i < activeSnowflakeCount; i++) {
         const index = i * 3;
-        let y = christmasSnowPositions[index + 1] - christmasSnowFallSpeeds[i] * delta;
-        if (y < christmasSnowGroundHeights[i] + 0.5) {
-            y = christmasSnowGroundHeights[i] + 5 + christmasSnowRandom() * 15;
-        }
+        const wrappedFallOffset = getSnowflakeFallOffset(
+            christmasSnowFallOffsets[i],
+            christmasSnowFallSpeeds[i],
+            time
+        );
         const drift = time * 0.55 + christmasSnowWindPhases[i];
         christmasSnowPositions[index] = christmasSnowBaseX[i] + Math.sin(drift) * 0.45;
-        christmasSnowPositions[index + 1] = y;
+        christmasSnowPositions[index + 1] = christmasSnowfallBottomOffset + wrappedFallOffset;
         christmasSnowPositions[index + 2] = christmasSnowBaseZ[i] + Math.cos(drift * 0.8) * 0.3;
     }
     christmasSnowGeometry.attributes.position.needsUpdate = true;
@@ -565,63 +531,12 @@ const {
 } = createGiftBoxes(THREE, presentPlacements);
 christmasGroup.add(...presentMeshes);
 
-// Demo 2 candy canes: assemble poles, three stripes, and curved hooks along the roadside.
-const candyCount = 60;
-const candyPoles = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.12, 0.12, 1.45, 7),
-    new THREE.MeshLambertMaterial({ color: 0xf6f1e8 }),
-    candyCount
-);
-const candyStripes = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.13, 0.13, 0.18, 7),
-    new THREE.MeshLambertMaterial({ color: 0xe64049 }),
-    candyCount * 3
-);
-const candyHooks = new THREE.InstancedMesh(
-    new THREE.TorusGeometry(0.22, 0.085, 6, 12, Math.PI),
-    new THREE.MeshLambertMaterial({ color: 0xe64049 }),
-    candyCount
-);
-const candyRandom = seededRandom(6721);
-const candyUp = new THREE.Vector3(0, 1, 0);
-const candyRotation = new THREE.Quaternion();
-const candyHookOffset = new THREE.Vector3();
-let candyStripeIndex = 0;
-for (let i = 0; i < candyCount; i++) {
-    const positionIndex = (i * 37) % candyCount;
-    const side = positionIndex % 2 === 0 ? -1 : 1;
-    const z = roadStartZ + positionIndex * ((roadEndZ - roadStartZ) / candyCount);
-    const point = roadPointAt(z, side * 8.3);
-    candyRotation.setFromAxisAngle(candyUp, candyRandom() * Math.PI * 2);
-    detailMatrix.compose(
-        new THREE.Vector3(point.x, point.y + 0.73, point.z),
-        candyRotation,
-        new THREE.Vector3(1, 1, 1)
-    );
-    candyPoles.setMatrixAt(i, detailMatrix);
-    for (const height of [0.42, 0.82, 1.22]) {
-        detailMatrix.compose(
-            new THREE.Vector3(point.x, point.y + height, point.z),
-            candyRotation,
-            new THREE.Vector3(1, 1, 1)
-        );
-        candyStripes.setMatrixAt(candyStripeIndex++, detailMatrix);
-    }
-    candyHookOffset.set(0.22, 0, 0).applyQuaternion(candyRotation);
-    detailMatrix.compose(
-        new THREE.Vector3(
-            point.x + candyHookOffset.x,
-            point.y + 1.48,
-            point.z + candyHookOffset.z
-        ),
-        candyRotation,
-        new THREE.Vector3(1, 1, 1)
-    );
-    candyHooks.setMatrixAt(i, detailMatrix);
-}
-candyPoles.instanceMatrix.needsUpdate = true;
-candyStripes.instanceMatrix.needsUpdate = true;
-candyHooks.instanceMatrix.needsUpdate = true;
+const { candyPoles, candyStripes, candyHooks } = createWinterCandyCanes(THREE, {
+    seededRandom,
+    roadStartZ,
+    roadEndZ,
+    roadPointAt
+});
 christmasGroup.add(candyPoles, candyStripes, candyHooks);
 christmasGroup.add(...createRoadsideFence(
     new THREE.MeshLambertMaterial({ color: 0xf2eee4 }),

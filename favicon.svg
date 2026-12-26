@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="12" fill="#080510"/>
+    <rect x="2" y="2" width="60" height="60" rx="11" fill="none" stroke="#efbd67" stroke-width="3"/>
+    <text x="32" y="40" fill="#efbd67" font-family="Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="1" text-anchor="middle">ISG</text>
+</svg>
