@@ -686,7 +686,7 @@ function addDeskBulbStand(x, z, surfaceY, lightIntensity = 14) {
 }
 addDeskBulbStand(deskTableX, deskTableZ, deskTableTopY + 0.07);
 addDeskBulbStand(-2.25, 3.6, 1.89, 22);
-const hamsterCameraFillLight = new THREE.PointLight(0xc9dcff, 60, 30, 2);
+const hamsterCameraFillLight = new THREE.PointLight(0xc9dcff, 90, 30, 2);
 hamsterCameraFillLight.position.set(0, 9, 11);
 hamsterGroup.add(hamsterCameraFillLight);
 
@@ -1121,155 +1121,159 @@ for (const [x, y, z] of hamsterEyePositions) {
 }
 hamsterXEyes.visible = false;
 hamsterBodyMotion.add(hamsterXEyes);
-// Demo 3 sweat effect: generate a randomized droplet pool and animate its count and motion.
-const hamsterSweatMaterial = new THREE.MeshBasicMaterial({ color: 0x39bdf2 });
+// Demo 3 sweat effect: move blue droplets within the cheek limits.
 const hamsterSweatGeometry = new THREE.SphereGeometry(0.055, 8, 6);
-const hamsterSweatAnimations = [];
-const hamsterSweatEyeClearanceY = 0.57;
-const hamsterSweatCountRanges = new Map([
-    [2, [2, 5]],
-    [4, [4, 11]]
+const hamsterSweatGeometryPositions = hamsterSweatGeometry.attributes.position;
+for (let i = 0; i < hamsterSweatGeometryPositions.count; i++) {
+    const x = hamsterSweatGeometryPositions.getX(i);
+    const y = hamsterSweatGeometryPositions.getY(i);
+    const z = hamsterSweatGeometryPositions.getZ(i);
+    const taper = y > 0 ? 1 - y / 0.055 * 0.55 : 1;
+    hamsterSweatGeometryPositions.setXYZ(i, x * taper, y, z * taper);
+}
+hamsterSweatGeometry.computeVertexNormals();
+const hamsterSweatTopY = 0.565;
+const hamsterSweatBottomY = 0.41;
+const hamsterSweatLeftLimitX = 0.1;
+const hamsterSweatRightLimitX = 0.31;
+const hamsterSweatBlueCountRanges = new Map([
+    [2, [7, 14]],
+    [4, [11, 22]]
 ]);
-function addHamsterSweatDrops(count) {
-    const group = new THREE.Group();
+function hamsterHeadFrontZ(x, y) {
+    const normalizedX = (x - hamsterHead.position.x) / hamsterHead.scale.x;
+    const normalizedY = (y - hamsterHead.position.y) / hamsterHead.scale.y;
+    const frontDepth = Math.sqrt(Math.max(0, 1 - normalizedX ** 2 - normalizedY ** 2));
+    return hamsterHead.position.z + hamsterHead.scale.z * frontDepth;
+}
+const hamsterSweatGroup = new THREE.Group();
+const hamsterSweatBlueMaterial = new THREE.MeshBasicMaterial({ color: 0x39bdf2 });
+const hamsterSweatBlueDrops = Array.from({ length: 22 }, () => {
+    const drop = new THREE.Mesh(hamsterSweatGeometry, hamsterSweatBlueMaterial);
+    const maximumSize = 0.8 + Math.random() * 0.4;
+    const baseScale = new THREE.Vector3(0.45, 0.41, 0.68).multiplyScalar(maximumSize);
+    drop.scale.copy(baseScale);
+    drop.visible = false;
+    hamsterSweatGroup.add(drop);
+    return {
+        drop,
+        x: THREE.MathUtils.lerp(
+            hamsterSweatLeftLimitX,
+            hamsterSweatRightLimitX,
+            Math.random()
+        ),
+        duration: 2.8 + Math.random() * 1.4,
+        baseScale,
+        cycleStartTime: null,
+        nextSpawnTime: 0,
+        targetVisible: false,
+        visibility: 0
+    };
+});
+hamsterBodyMotion.add(hamsterSweatGroup);
+let hamsterSweatBluePopulationSpeed = 0;
+let hamsterSweatLastAnimationTime = null;
+function setHamsterSweatBluePopulation(count, animationTime, restartActive, initialize) {
+    const availableIndices = hamsterSweatBlueDrops.map((_, index) => index);
+    const activeIndices = new Set();
     for (let i = 0; i < count; i++) {
-        const drop = new THREE.Mesh(hamsterSweatGeometry, hamsterSweatMaterial);
-        const origin = new THREE.Vector3(
-            0.16 + Math.random() * 0.42,
-            0.59 + Math.random() * 0.02,
-            0.28 + Math.random() * 0.12
-        );
-        const fallDistance = origin.y - hamsterSweatEyeClearanceY + 0.04;
-        const fadeOutEnd = (origin.y - hamsterSweatEyeClearanceY) / fallDistance;
-        drop.position.copy(origin);
-        drop.scale.set(0.58, 1.08, 0.52);
-        drop.visible = false;
-        group.add(drop);
-        hamsterSweatAnimations.push({
-            drop,
-            origin,
-            baseScale: drop.scale.clone(),
-            phase: Math.random(),
-            duration: 2.8 + Math.random() * 1.4,
-            fallDistance,
-            fadeOutStart: Math.max(0.18, fadeOutEnd - 0.2),
-            fadeOutEnd,
-            swayAmount: 0.008 + Math.random() * 0.02,
-            state: 'inactive',
-            transitionStart: 0
-        });
+        const randomIndex = Math.floor(Math.random() * availableIndices.length);
+        activeIndices.add(availableIndices.splice(randomIndex, 1)[0]);
     }
-    hamsterBodyMotion.add(group);
-    return group;
-}
-const hamsterSweatGroup = addHamsterSweatDrops(11);
-let hamsterSweatPopulationSpeed = 0;
-let hamsterSweatNextPopulationChange = 0;
-function randomHamsterSweatCount(speed) {
-    const [minimum, maximum] = hamsterSweatCountRanges.get(speed);
-    return minimum + Math.floor(Math.random() * (maximum - minimum + 1));
-}
-function setHamsterSweatPopulation(count, animationTime, initialize = false) {
-    if (initialize) {
-        hamsterSweatAnimations.forEach(animation => {
-            animation.state = 'inactive';
-            animation.drop.visible = false;
-        });
-        const available = [...hamsterSweatAnimations];
-        for (let i = 0; i < count; i++) {
-            const index = Math.floor(Math.random() * available.length);
-            const [animation] = available.splice(index, 1);
-            animation.state = 'active';
-            animation.drop.visible = true;
+    hamsterSweatBlueDrops.forEach((animation, index) => {
+        const shouldBeVisible = activeIndices.has(index);
+        if (shouldBeVisible && (!animation.targetVisible || restartActive)) {
+            animation.cycleStartTime = null;
+            animation.duration = 2.8 + Math.random() * 1.4;
+            animation.nextSpawnTime = animationTime + Math.random() * 1.5;
         }
-        return;
-    }
-
-    const active = hamsterSweatAnimations.filter(animation => animation.state === 'active');
-    while (active.length > count) {
-        const index = Math.floor(Math.random() * active.length);
-        const [animation] = active.splice(index, 1);
-        animation.state = 'exiting';
-        animation.transitionStart = animationTime;
-    }
-    const inactive = hamsterSweatAnimations.filter(animation => animation.state === 'inactive');
-    while (active.length < count) {
-        const index = Math.floor(Math.random() * inactive.length);
-        const [animation] = inactive.splice(index, 1);
-        animation.state = 'entering';
-        animation.transitionStart = animationTime;
-        active.push(animation);
-    }
+        if (initialize) {
+            animation.visibility = Number(shouldBeVisible);
+            animation.drop.visible = shouldBeVisible;
+            if (!shouldBeVisible) animation.cycleStartTime = null;
+        }
+        animation.targetVisible = shouldBeVisible;
+    });
 }
 function updateHamsterSweat(time, speed) {
-    const countRange = hamsterSweatCountRanges.get(speed);
-    if (countRange === undefined) {
-        hamsterSweatGroup.visible = false;
-        hamsterSweatPopulationSpeed = 0;
-        hamsterSweatAnimations.forEach(animation => {
-            animation.state = 'inactive';
+    hamsterSweatGroup.visible = speed === 2 || speed === 4;
+    if (!hamsterSweatGroup.visible) {
+        hamsterSweatBluePopulationSpeed = 0;
+        hamsterSweatLastAnimationTime = null;
+        hamsterSweatBlueDrops.forEach(animation => {
+            animation.targetVisible = false;
+            animation.visibility = 0;
+            animation.cycleStartTime = null;
             animation.drop.visible = false;
         });
         return;
     }
 
-    hamsterSweatGroup.visible = true;
     const animationTime = time * Math.sqrt(speed);
-    if (hamsterSweatPopulationSpeed !== speed) {
-        hamsterSweatPopulationSpeed = speed;
-        setHamsterSweatPopulation(randomHamsterSweatCount(speed), animationTime, true);
-        hamsterSweatNextPopulationChange = animationTime + 1.5 + Math.random() * 2.5;
-    } else if (animationTime >= hamsterSweatNextPopulationChange) {
-        setHamsterSweatPopulation(randomHamsterSweatCount(speed), animationTime);
-        hamsterSweatNextPopulationChange = animationTime + 1.5 + Math.random() * 2.5;
-    }
-
-    for (const animation of hamsterSweatAnimations) {
-        const {
-            drop,
-            origin,
-            baseScale,
-            phase,
-            duration,
-            fallDistance,
-            fadeOutStart,
-            fadeOutEnd,
-            swayAmount,
-            state
-        } = animation;
-        if (state === 'inactive') continue;
-
-        const progress = (animationTime / duration + phase) % 1;
-        const fadeIn = THREE.MathUtils.smoothstep(progress, 0, 0.18);
-        const fadeOut = 1 - THREE.MathUtils.smoothstep(progress, fadeOutStart, fadeOutEnd);
-        const travelProgress = Math.min(progress, fadeOutEnd);
-        let populationFade = 1;
-        if (state === 'entering' || state === 'exiting') {
-            const transition = THREE.MathUtils.smoothstep(
-                (animationTime - animation.transitionStart) / 0.22,
-                0,
-                1
-            );
-            populationFade = state === 'entering' ? transition : 1 - transition;
-            if (transition >= 1) {
-                animation.state = state === 'entering' ? 'active' : 'inactive';
-                if (animation.state === 'inactive') {
-                    drop.visible = false;
-                    continue;
-                }
-            }
-        }
-        const size = Math.min(fadeIn, fadeOut) * populationFade;
-        const sway = Math.sin(animationTime * 2.4 + phase * Math.PI * 2) * swayAmount;
-        const pulse = 1 + Math.sin(animationTime * 3 + phase * Math.PI * 2) * 0.08;
-        drop.visible = true;
-        drop.position.set(origin.x + sway, origin.y - travelProgress * fallDistance, origin.z);
-        drop.scale.set(
-            baseScale.x * pulse * size,
-            baseScale.y * (1 + travelProgress * 0.18) * size,
-            baseScale.z * pulse * size
+    const speedChanged = hamsterSweatBluePopulationSpeed !== speed;
+    const countRange = hamsterSweatBlueCountRanges.get(speed);
+    if (speedChanged) {
+        hamsterSweatBluePopulationSpeed = speed;
+        const count = countRange[0] + Math.floor(
+            Math.random() * (countRange[1] - countRange[0] + 1)
+        );
+        setHamsterSweatBluePopulation(
+            count,
+            animationTime,
+            speedChanged,
+            true
         );
     }
+
+    const delta = hamsterSweatLastAnimationTime === null
+        ? 0
+        : Math.max(0, animationTime - hamsterSweatLastAnimationTime);
+    hamsterSweatLastAnimationTime = animationTime;
+    hamsterSweatBlueDrops.forEach(animation => {
+        const {
+            drop,
+            x,
+            baseScale,
+            cycleStartTime,
+            targetVisible
+        } = animation;
+        const fadeDirection = targetVisible ? 1 : -1;
+        animation.visibility = THREE.MathUtils.clamp(
+            animation.visibility + fadeDirection * delta * 4.5,
+            0,
+            1
+        );
+        drop.visible = animation.visibility > 0;
+        if (
+            cycleStartTime === null
+            && targetVisible
+            && animationTime >= animation.nextSpawnTime
+        ) {
+            animation.cycleStartTime = animationTime;
+            animation.duration = 2.8 + Math.random() * 1.4;
+        }
+        let dropProgress = 0;
+        if (animation.cycleStartTime !== null) {
+            dropProgress = (animationTime - animation.cycleStartTime) / animation.duration;
+            if (dropProgress >= 1) {
+                animation.cycleStartTime = null;
+                animation.nextSpawnTime = targetVisible
+                    ? animationTime + 0.25 + Math.random() * 1.5
+                    : Infinity;
+                dropProgress = 1;
+            }
+        }
+        const fadeIn = THREE.MathUtils.smoothstep(dropProgress, 0, 0.16);
+        const fadeOut = 1 - THREE.MathUtils.smoothstep(dropProgress, 0.84, 1);
+        const travelScale = 0.6 + 0.4 * Math.min(fadeIn, fadeOut);
+        const dropY = THREE.MathUtils.lerp(
+            hamsterSweatTopY,
+            hamsterSweatBottomY,
+            dropProgress
+        );
+        drop.position.set(x, dropY, hamsterHeadFrontZ(x, dropY) + 0.03);
+        drop.scale.copy(baseScale).multiplyScalar(animation.visibility * travelScale);
+    });
 }
 let hamsterNextBlinkAt = 0;
 let hamsterBlinkUntil = 0;

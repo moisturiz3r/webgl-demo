@@ -23,7 +23,7 @@ Choose a demo with the shared `/app` route and a query parameter: `/app?demo=01`
 
 The Christmas Road demo uses a wide-radius, dimmer 3400 K light that follows behind the camera.
 
-The 3D view supports camera panning; zoom is disabled.
+The 3D view supports camera panning; zoom is disabled. After camera interaction, the view returns to center after 3 seconds. On load and when changing demos, the pan hint briefly demonstrates right, left, down, and up movement.
 
 Edit `default_settings.cfg` to change the shared defaults used when a URL does not specify a value. It supports `demo` (`01`, `02`, `03`, or `04`), `lighting` (`low`, `medium`, or `high`), `detail` (`low`, `medium`, `high`, or `insane`), `speed` (`1`, `2`, or `4`), `fov` (`30`, `45`, `60`, or `90`), `fps` (`15`, `30`, or `60`), and `language` (a registered three-letter language URL code such as `eng` or `fin`). URL parameters override these defaults; a saved language preference overrides the configured language unless `lang` is specified in the URL. The file is validated at startup, and invalid or missing settings are reported in the browser console.
 

@@ -13,6 +13,35 @@ try {
 const defaultSettings = await loadDefaultSettings();
 const { translate } = await initializeTranslations(defaultSettings.language);
 const container = document.getElementById('canvas-container');
+const panHintArrow = document.querySelector('.pan-hint svg');
+const panHintNudgeKeyframes = [
+    { transform: 'translate(0, 0)', offset: 0 },
+    { transform: 'translate(6px, 0)', offset: 0.0625 },
+    { transform: 'translate(0, 0)', offset: 0.125 },
+    { transform: 'translate(-6px, 0)', offset: 0.1875 },
+    { transform: 'translate(0, 0)', offset: 0.25 },
+    { transform: 'translate(0, 6px)', offset: 0.3125 },
+    { transform: 'translate(0, 0)', offset: 0.375 },
+    { transform: 'translate(0, -6px)', offset: 0.4375 },
+    { transform: 'translate(0, 0)', offset: 0.5 },
+    { transform: 'translate(6px, 0)', offset: 0.5625 },
+    { transform: 'translate(0, 0)', offset: 0.625 },
+    { transform: 'translate(-6px, 0)', offset: 0.6875 },
+    { transform: 'translate(0, 0)', offset: 0.75 },
+    { transform: 'translate(0, 6px)', offset: 0.8125 },
+    { transform: 'translate(0, 0)', offset: 0.875 },
+    { transform: 'translate(0, -6px)', offset: 0.9375 },
+    { transform: 'translate(0, 0)', offset: 1 }
+];
+function nudgePanHintArrow() {
+    panHintArrow.getAnimations().forEach(animation => animation.cancel());
+    panHintArrow.animate(panHintNudgeKeyframes, {
+        duration: 3200,
+        delay: 500,
+        easing: 'ease-in-out',
+        fill: 'forwards'
+    });
+}
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080510);
 scene.fog = new THREE.FogExp2(0x080510, 0.0025);
@@ -210,6 +239,7 @@ const { group: assetTestingGroup, galleryWidth, galleryHeight } = assetTestingSc
 
 // Scene switching
 let currentScene = 'road';
+let hasInitializedScene = false;
 const appBasePath = new URL('../', import.meta.url).pathname.replace(/\/+$/, '');
 const appRoutePath = `${appBasePath}/app`;
 const sceneDemoIds = {
@@ -288,6 +318,7 @@ function configureAssetTestingCamera() {
     controls.update();
 }
 function setScene(name, updateUrl = true, replaceUrl = false) {
+    const shouldNudgePanHint = !hasInitializedScene || name !== currentScene;
     currentScene = name;
     manualCameraInput = false;
     lastManualCameraInput = performance.now();
@@ -353,6 +384,8 @@ function setScene(name, updateUrl = true, replaceUrl = false) {
         controls.update();
     }
     if (isChristmasRoad) positionRoadFollowLight();
+    if (shouldNudgePanHint) nudgePanHintArrow();
+    hasInitializedScene = true;
     if (updateUrl && (
         window.location.pathname !== appRoutePath
         || new URLSearchParams(window.location.search).get('demo') !== sceneDemoIds[name]
@@ -689,7 +722,7 @@ function animate(timestamp) {
         updateHamsterBlink(timestamp, sceneSpeedMultiplier);
         updateHamsterSweat(t, sceneSpeedMultiplier);
         updateHamsterRun(t, sceneSpeedMultiplier);
-        if (!manualCameraInput && performance.now() - lastManualCameraInput >= 5000) {
+        if (!manualCameraInput && performance.now() - lastManualCameraInput >= 3000) {
             const returnBlend = 1 - Math.exp(-1.8 * delta);
             camera.position.lerp(hamsterCameraHomePosition, returnBlend);
             controls.target.lerp(hamsterCameraHomeTarget, returnBlend);
@@ -730,7 +763,7 @@ function animate(timestamp) {
     controls.target.x += cameraPose.targetPosition.x - previousCameraPose.targetPosition.x;
     controls.target.y += cameraPose.targetPosition.y - previousCameraPose.targetPosition.y;
     controls.target.z += cameraPose.targetPosition.z - previousCameraPose.targetPosition.z;
-    if (!manualCameraInput && performance.now() - lastManualCameraInput >= 5000) {
+    if (!manualCameraInput && performance.now() - lastManualCameraInput >= 3000) {
         const returnBlend = 1 - Math.exp(-1.8 * delta);
         const defaultPose = roadCameraDefaultPoseAt(roadWorld.roadCameraZ);
         returnCameraPosition.copy(defaultPose.cameraPosition);
